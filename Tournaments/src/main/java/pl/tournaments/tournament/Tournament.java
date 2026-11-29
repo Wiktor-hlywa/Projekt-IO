@@ -55,4 +55,5 @@ public class Tournament {
     public TournamentType getType() { return type; }
     public TournamentStatus getStatus() { return status; }
     public Integer getMaxParticipants() { return maxParticipants; }
+    public void setStatus(TournamentStatus status) {this.status = status;}
 }

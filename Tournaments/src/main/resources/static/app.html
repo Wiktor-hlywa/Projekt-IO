@@ -16,8 +16,8 @@
     <button onclick="soon('Turnieje')">Turnieje</button>
     <button onclick="soon('Utwórz turniej')">Utwórz turniej</button>
     <button onclick="soon('Zapisz się na turniej')">Zapisz się na turniej</button>
-    <button onclick="soon('Drabinka')">Drabinka</button>
-    <button onclick="soon('Wpisz wynik meczu')">Wpisz wynik meczu</button>
+    <button onclick="showBracket()">Drabinka</button>
+    <button onclick="showReportResult()">Wpisz wynik meczu</button>
 </p>
 <hr>
 
@@ -54,6 +54,136 @@
         const teams = await (await fetch('/api/teams')).json();
         $('content').innerHTML = '<h3>Drużyny</h3>' +
             table(teams, ['id', 'name', 'captainNickname', 'members'], ['ID', 'Nazwa', 'Kapitan', 'Członkowie']);
+    }
+
+    async function showBracket() {
+        const tournaments = await (await fetch('/api/tournaments')).json();
+        if (!tournaments || tournaments.length === 0) {
+            $('content').innerHTML = '<h3>Drabinka</h3><p>Brak turniejów.</p>';
+            return;
+        }
+        const options = tournaments.map(t =>
+            `<option value="${t.id}">${t.name} (ID: ${t.id}${t.status ? ', ' + t.status : ''})</option>`
+        ).join('');
+
+        $('content').innerHTML = `
+            <h3>Drabinka</h3>
+            <p>
+                Turniej: <select id="bracketTournament" onchange="loadBracket()">${options}</select>
+                <button onclick="loadBracket()">Odśwież</button>
+                <button onclick="generateBracket()">Wygeneruj drabinkę</button>
+            </p>
+            <p id="bracketMsg"></p>
+            <div id="bracketTable"></div>
+        `;
+        loadBracket();
+    }
+
+    async function loadBracket() {
+        const id = $('bracketTournament').value;
+        $('bracketMsg').textContent = '';
+        const res = await fetch(`/api/tournaments/${id}/bracket`);
+        if (!res.ok) {
+            $('bracketTable').innerHTML = '<p>Nie udało się pobrać drabinki.</p>';
+            return;
+        }
+        const matches = await res.json();
+        $('bracketTable').innerHTML = table(
+            matches,
+            ['id', 'round', 'position', 'participant1Name', 'participant2Name', 'winnerName'],
+            ['ID meczu', 'Runda', 'Pozycja', 'Uczestnik 1', 'Uczestnik 2', 'Zwycięzca']
+        );
+    }
+
+    async function generateBracket() {
+        const id = $('bracketTournament').value;
+        const res = await fetch(`/api/tournaments/${id}/generate-bracket`, { method: 'POST' });
+        if (res.ok) {
+            $('bracketMsg').textContent = 'Drabinka została wygenerowana.';
+            loadBracket();
+        } else if (res.status === 409) {
+            $('bracketMsg').textContent = 'Drabinka dla tego turnieju jest już wygenerowana.';
+        } else if (res.status === 400) {
+            $('bracketMsg').textContent = 'Za mało uczestników (wymagani min. 2).';
+        } else {
+            $('bracketMsg').textContent = 'Błąd podczas generowania drabinki.';
+        }
+    }
+
+    async function showReportResult() {
+        const tournaments = await (await fetch('/api/tournaments')).json();
+        if (!tournaments || tournaments.length === 0) {
+            $('content').innerHTML = '<h3>Wpisz wynik meczu</h3><p>Brak turniejów.</p>';
+            return;
+        }
+        const options = tournaments.map(t =>
+            `<option value="${t.id}">${t.name} (ID: ${t.id}${t.status ? ', ' + t.status : ''})</option>`
+        ).join('');
+
+        $('content').innerHTML = `
+            <h3>Wpisz wynik meczu</h3>
+            <p>Turniej: <select id="resultTournament" onchange="loadPendingMatches()">${options}</select></p>
+            <div id="pendingMatches"></div>
+            <h4>Lub wpisz ręcznie po ID:</h4>
+            <p>
+                ID meczu: <input id="manualMatchId" type="number" style="width: 70px;">
+                ID zwycięzcy: <input id="manualWinnerId" type="number" style="width: 70px;">
+                <button onclick="submitManualResult()">Zapisz wynik</button>
+            </p>
+            <p id="resultMsg"></p>
+        `;
+        loadPendingMatches();
+    }
+
+    async function loadPendingMatches() {
+        const id = $('resultTournament').value;
+        const res = await fetch(`/api/tournaments/${id}/bracket`);
+        if (!res.ok) {
+            $('pendingMatches').innerHTML = '<p>Brak drabinki dla tego turnieju.</p>';
+            return;
+        }
+        const matches = await res.json();
+        const active = matches.filter(m => m.participant1Id && m.participant2Id && !m.winnerId);
+
+        if (active.length === 0) {
+            $('pendingMatches').innerHTML = '<p>Brak aktywnych meczów do rozegrania w tym turnieju.</p>';
+            return;
+        }
+
+        $('pendingMatches').innerHTML = active.map(m => `
+            <p>
+                Mecz #${m.id} (Runda ${m.round}):
+                <button onclick="submitResult(${m.id}, ${m.participant1Id})">Wygrał: ${m.participant1Name}</button>
+                vs
+                <button onclick="submitResult(${m.id}, ${m.participant2Id})">Wygrał: ${m.participant2Name}</button>
+            </p>
+        `).join('');
+    }
+
+    async function submitManualResult() {
+        const matchId = $('manualMatchId').value;
+        const winnerId = $('manualWinnerId').value;
+        if (!matchId || !winnerId) {
+            $('resultMsg').textContent = 'Podaj ID meczu oraz ID zwycięzcy.';
+            return;
+        }
+        await submitResult(matchId, Number(winnerId));
+    }
+
+    async function submitResult(matchId, winnerId) {
+        const res = await fetch(`/api/matches/${matchId}/result`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ winnerId: winnerId })
+        });
+        if (res.ok) {
+            $('resultMsg').textContent = `Zapisano wynik meczu #${matchId}.`;
+            loadPendingMatches();
+        } else if (res.status === 409) {
+            $('resultMsg').textContent = 'Ten mecz ma już wpisanego zwycięzcę.';
+        } else {
+            $('resultMsg').textContent = 'Niepoprawne dane meczu lub zwycięzcy.';
+        }
     }
 
     function soon(name) {

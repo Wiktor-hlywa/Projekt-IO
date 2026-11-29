@@ -1,0 +1,58 @@
+@baseUrl = http://localhost:8080
+@tournamentId = 
+# Jeśli API wymaga autoryzacji, dodaj do każdego żądania np.:
+# Authorization: Bearer {{token}}
+
+### Sprawdź istniejące turnieje (może ktoś z zespołu już jakiś dodał)
+GET {{baseUrl}}/api/tournaments
+
+### Utwórz nowy turniej testowy (zwróci 201 Created oraz jego ID)
+POST {{baseUrl}}/api/tournaments
+Content-Type: application/json
+
+{
+  "name": "Turniej Testowy",
+  "startDate": "2026-12-15",
+  "location": "Online",
+  "organizerId": 2,
+  "type": "INDIVIDUAL",
+  "maxParticipants": 4
+}
+
+### Zapisz gracza do turnieju
+POST {{baseUrl}}/api/tournaments/{{tournamentId}}/participants/players?userId=1
+
+
+### Wygeneruj drabinkę (409 przy ponownym wywołaniu, 400 gdy < 2 uczestników)
+POST {{baseUrl}}/api/tournaments/{{tournamentId}}/generate-bracket
+
+### Pobierz drabinkę (z niej odczytaj id meczów i id uczestników)
+GET {{baseUrl}}/api/tournaments/{{tournamentId}}/bracket
+
+### Wpisz wynik meczu (podstaw id meczu i id zwycięskiego uczestnika z kroku 2)
+POST {{baseUrl}}/api/matches/8/result
+Content-Type: application/json
+
+{
+  "winnerId": 5
+}
+
+
+### Powtórne wpisanie wyniku -> 409
+POST {{baseUrl}}/api/matches/1/result
+Content-Type: application/json
+
+{
+  "winnerId": 1
+}
+
+### Zwycięzca spoza meczu -> 400
+POST {{baseUrl}}/api/matches/1/result
+Content-Type: application/json
+
+{
+  "winnerId": 999
+}
+
+### Podgląd drabinki po rozegranych meczach
+GET {{baseUrl}}/api/tournaments/{{tournamentId}}/bracket
