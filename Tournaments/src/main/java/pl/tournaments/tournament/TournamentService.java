@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import jakarta.persistence.Version;
 import pl.tournaments.tournament.dto.CreateTournamentRequest;
 import pl.tournaments.tournament.dto.TournamentResponse;
 import pl.tournaments.user.AppUser;
@@ -43,11 +42,6 @@ public class TournamentService {
                 organizer, req.type(), req.maxParticipants());
 
         return TournamentResponse.from(tournaments.save(tournament));
-    }
-
-    @Transactional 
-    public void update() {
-        // idk
     }
 
     @Transactional
