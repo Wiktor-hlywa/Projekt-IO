@@ -18,14 +18,33 @@ public class TournamentController {
         this.service = service;
     }
 
-    @GetMapping
-    public List<TournamentResponse> list() {
-        return service.findAll();
-    }
-
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TournamentResponse create(@Valid @RequestBody CreateTournamentRequest req) {
+        if (req.maxParticipants() < 2) {
+            throw new IllegalArgumentException("Maksymalna liczba uczestników musi być większa lub równa 2");
+        }
+
         return service.create(req);
+    }
+
+    @PostMapping("/{tournamentId}/open-registration")
+    public void openRegistration(@PathVariable Long tournamentId) {
+        service.openRegistration(tournamentId);
+    }
+
+    @PostMapping("/{tournamentId}/start")
+    public void start(@PathVariable Long tournamentId) {
+        service.start(tournamentId);
+    }
+
+    @DeleteMapping("/{tournamentId}")
+    public void delete(@PathVariable Long tournamentId) {
+        service.delete(tournamentId);
+    }
+
+    @GetMapping
+    public List<TournamentResponse> list() {
+        return service.findAll();
     }
 }

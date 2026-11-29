@@ -29,16 +29,20 @@ public class ParticipantService {
         Tournament t = getTournament(tournamentId);
         AppUser u = getAppUser(userId);
 
+        requireRegistrable(t);
+
         requirePlayer(u);
         requireNotRegisteredToTournament(tournamentId, userId);
 
         participantRepo.save(Participant.ofUser(t, u));
-        }
+    }
 
     @Transactional
     public void registerTeam(Long tournamentId, Long teamId) { // Jeśli rejestruję drużynę, to nie wszyscy członkowie grają w turnieju
         Tournament t = getTournament(tournamentId);
         Team team = getTeam(teamId);
+
+        requireRegistrable(t);
 
         participantRepo.save(Participant.ofTeam(t, team));
     }
@@ -61,6 +65,12 @@ public class ParticipantService {
 
     private AppUser getAppUser(Long userId) {
         return userRepo.findById(userId).orElseThrow(() -> new IllegalArgumentException("Nie znaleziono użytkownika"));
+    }
+
+    private void requireRegistrable(Tournament t) {
+        if (t.getStatus() != TournamentStatus.REGISTRATION) {
+            throw new IllegalArgumentException("Nie można zarejestrować gracza do turnieju, który nie jest w fazie rejestracji");
+        }
     }
 
     private void requireNotRegisteredToTournament(Long tournamentId, Long userId) {
