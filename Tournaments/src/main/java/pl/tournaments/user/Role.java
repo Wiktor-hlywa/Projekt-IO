@@ -2,7 +2,6 @@ package pl.tournaments.user;
 
 public enum Role {
     ADMIN,
-    ORGANIZER,
-    PLAYER,
+    PLAYER_ORGANIZER,
     OBSERVER
 }

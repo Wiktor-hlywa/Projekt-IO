@@ -18,6 +18,7 @@
     <button onclick="soon('Zapisz się na turniej')">Zapisz się na turniej</button>
     <button onclick="showBracket()">Drabinka</button>
     <button onclick="showReportResult()">Wpisz wynik meczu</button>
+    <button onclick="showAccess()">Prośby o wgląd</button>
 </p>
 <hr>
 
@@ -184,6 +185,73 @@
         } else {
             $('resultMsg').textContent = 'Niepoprawne dane meczu lub zwycięzcy.';
         }
+    }
+
+    // ---- prosby o wglad w szczegoly turnieju ----
+    async function showAccess() {
+        const me = await (await fetch('/api/users/me')).json();
+        const tournaments = await (await fetch('/api/tournaments')).json();
+        const mine = await (await fetch('/api/access-requests/mine')).json();
+        const myTournaments = tournaments.filter(t => t.organizer === me.nickname);
+
+        let html = '<h3>Turnieje</h3>';
+        if (tournaments.length === 0) {
+            html += '<p>Brak turniejów.</p>';
+        } else {
+            html += '<table border="1"><tr><th>ID</th><th>Nazwa</th><th>Data</th><th>Miejsce</th><th>Organizator</th><th>Status</th><th></th></tr>';
+            html += tournaments.map(t => {
+                const button = (me.role === 'ADMIN' || t.organizer === me.nickname) ? ''
+                    : `<button onclick="requestAccess(${t.id})">Poproś o wgląd</button>`;
+                return `<tr><td>${t.id}</td><td>${t.name}</td><td>${t.startDate ?? ''}</td><td>${t.location ?? ''}</td>`
+                    + `<td>${t.organizer}</td><td>${t.status}</td><td>${button}</td></tr>`;
+            }).join('');
+            html += '</table>';
+        }
+        html += '<p id="accessMsg"></p>';
+        html += '<h3>Moje prośby</h3>' + table(mine, ['tournamentId', 'tournamentName', 'status'], ['ID turnieju', 'Turniej', 'Status']);
+        if (myTournaments.length > 0) {
+            const options = myTournaments.map(t => `<option value="${t.id}">${t.name} (ID: ${t.id})</option>`).join('');
+            html += `<h3>Prośby do moich turniejów</h3>
+                <p>Turniej: <select id="accessTournament" onchange="loadAccessRequests()">${options}</select></p>
+                <div id="accessRequests"></div>`;
+        }
+        $('content').innerHTML = html;
+        if (myTournaments.length > 0) loadAccessRequests();
+    }
+
+    async function requestAccess(tournamentId) {
+        const res = await fetch(`/api/tournaments/${tournamentId}/access-requests`, { method: 'POST' });
+        if (res.ok) {
+            await showAccess();
+            $('accessMsg').textContent = 'Prośba wysłana.';
+            return;
+        }
+        const err = await res.json().catch(() => null);
+        $('accessMsg').textContent = (err && err.message) ? err.message : 'Nie udało się wysłać prośby.';
+    }
+
+    async function loadAccessRequests() {
+        const id = $('accessTournament').value;
+        const res = await fetch(`/api/tournaments/${id}/access-requests`);
+        if (!res.ok) {
+            $('accessRequests').innerHTML = '<p>Nie udało się pobrać próśb.</p>';
+            return;
+        }
+        const requests = await res.json();
+        if (requests.length === 0) {
+            $('accessRequests').innerHTML = '<p>Brak próśb.</p>';
+            return;
+        }
+        $('accessRequests').innerHTML = requests.map(r => `
+            <p>${r.nickname} - ${r.status}
+                <button onclick="decideAccess(${r.id}, 'accept')">Akceptuj</button>
+                <button onclick="decideAccess(${r.id}, 'reject')">Odrzuć</button>
+            </p>`).join('');
+    }
+
+    async function decideAccess(requestId, decision) {
+        await fetch(`/api/access-requests/${requestId}/${decision}`, { method: 'POST' });
+        loadAccessRequests();
     }
 
     function soon(name) {

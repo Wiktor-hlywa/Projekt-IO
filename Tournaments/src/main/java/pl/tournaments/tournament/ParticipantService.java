@@ -80,7 +80,7 @@ public class ParticipantService {
     }
 
     private void requirePlayer(AppUser u) {
-        if (u.getRole() != Role.PLAYER) {
+        if (u.getRole() != Role.PLAYER_ORGANIZER) {
             throw new IllegalArgumentException("Nie można zapisać użytkownika, który nie jest graczem");
         }
     }

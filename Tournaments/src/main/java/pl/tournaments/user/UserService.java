@@ -28,11 +28,12 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, req.nickname() + " fuck you " + req.nickname());
         }
         String passwordHash = encoder.encode(req.password());
+        Role role = Boolean.TRUE.equals(req.observer()) ? Role.OBSERVER : Role.PLAYER_ORGANIZER;
         AppUser registrated = new AppUser(req.nickname(),
                 req.firstName(),
                 req.lastName(),
                 passwordHash,
-                Role.PLAYER);
+                role);
         AppUser saved = repo.save(registrated);
         return UserResponse.from(saved);
     }

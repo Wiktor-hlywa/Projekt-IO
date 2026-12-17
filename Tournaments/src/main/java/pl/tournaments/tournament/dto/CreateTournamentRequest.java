@@ -11,7 +11,6 @@ public record CreateTournamentRequest(
         @NotBlank String name,
         LocalDate startDate,
         String location,
-        @NotNull Long organizerId,
         @NotNull TournamentType type,
         @NotNull @Min(2) Integer maxParticipants
 ) {

@@ -21,6 +21,7 @@
     Imię: <input id="regFirst"><br>
     Nazwisko: <input id="regLast"><br>
     Hasło: <input id="regPass" type="password"><br>
+    <label><input id="regObserver" type="checkbox"> Rejestruję się jako obserwator (tylko oglądanie turniejów)</label><br>
     <button onclick="register()">Zarejestruj się</button>
 </p>
 
@@ -52,7 +53,8 @@
                 nickname: $('regNick').value,
                 firstName: $('regFirst').value,
                 lastName: $('regLast').value,
-                password: $('regPass').value
+                password: $('regPass').value,
+                observer: $('regObserver').checked
             })
         });
         if (res.ok) {

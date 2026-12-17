@@ -27,12 +27,12 @@ public class TournamentService {
     }
 
     @Transactional
-    public TournamentResponse create(CreateTournamentRequest req) {
-        AppUser organizer = users.findById(req.organizerId())
+    public TournamentResponse create(CreateTournamentRequest req, Long organizerId) {
+        AppUser organizer = users.findById(organizerId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Brak uzytkownika o id " + req.organizerId()));
+                        HttpStatus.NOT_FOUND, "Brak uzytkownika o id " + organizerId));
 
-        if (organizer.getRole() != Role.ORGANIZER && organizer.getRole() != Role.ADMIN) {
+        if (organizer.getRole() != Role.PLAYER_ORGANIZER && organizer.getRole() != Role.ADMIN) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "Tylko organizator lub admin moze tworzyc turnieje");
         }

@@ -2,7 +2,9 @@ package pl.tournaments.tournament;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import pl.tournaments.security.AuthenticatedUser;
 import pl.tournaments.tournament.dto.CreateTournamentRequest;
 import pl.tournaments.tournament.dto.TournamentResponse;
 
@@ -20,12 +22,13 @@ public class TournamentController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public TournamentResponse create(@Valid @RequestBody CreateTournamentRequest req) {
+    public TournamentResponse create(@Valid @RequestBody CreateTournamentRequest req,
+                                     @AuthenticationPrincipal AuthenticatedUser currentUser) {
         if (req.maxParticipants() < 2) {
             throw new IllegalArgumentException("Maksymalna liczba uczestników musi być większa lub równa 2");
         }
 
-        return service.create(req);
+        return service.create(req, currentUser.id());
     }
 
     @PostMapping("/{tournamentId}/open-registration")
