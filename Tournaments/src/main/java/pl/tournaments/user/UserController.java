@@ -1,12 +1,17 @@
 package pl.tournaments.user;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import pl.tournaments.security.AuthenticatedUser;
+import pl.tournaments.user.dto.ChangePasswordRequest;
 import pl.tournaments.user.dto.ChangeRoleRequest;
 import pl.tournaments.user.dto.RegisterRequest;
+import pl.tournaments.user.dto.UpdateProfileRequest;
 import pl.tournaments.user.dto.UserResponse;
 
 import java.util.List;
@@ -43,6 +48,31 @@ public class UserController {
     @GetMapping("/me")
     public UserResponse getDataFromAuthenticated(@AuthenticationPrincipal AuthenticatedUser user){
         return service.getById(user.id());
+    }
+
+    @PatchMapping("/me")
+    public UserResponse updateProfile(@Valid @RequestBody UpdateProfileRequest req,
+                                      @AuthenticationPrincipal AuthenticatedUser user){
+        return service.updateProfile(user.id(), req.firstName(), req.lastName());
+    }
+
+    @PutMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@Valid @RequestBody ChangePasswordRequest req,
+                               @AuthenticationPrincipal AuthenticatedUser user){
+        service.changePassword(user.id(), req.currentPassword(), req.newPassword());
+    }
+
+    // usuwa konto i od razu wylogowuje
+    @DeleteMapping("/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAccount(@AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest request){
+        service.deleteAccount(user.id());
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
     }
 
 

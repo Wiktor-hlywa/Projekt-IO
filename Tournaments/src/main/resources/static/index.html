@@ -1,74 +1,54 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Platforma turniejowa</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>tourn_amen</title>
+    <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body data-page="login">
 
-<h1>Platforma turniejowa</h1>
+<div class="login-page">
+    <div class="login-card">
 
-<h2>Logowanie</h2>
-<p>
-    Nick: <input id="loginNick"><br>
-    Hasło: <input id="loginPass" type="password"><br>
-    <button onclick="login()">Zaloguj się</button>
-</p>
+        <div class="login-header">
+            <h1>Welcome to <span class="accent">tourn_amen</span>!</h1>
+        </div>
 
-<h2>Rejestracja</h2>
-<p>
-    Nick: <input id="regNick"><br>
-    Imię: <input id="regFirst"><br>
-    Nazwisko: <input id="regLast"><br>
-    Hasło: <input id="regPass" type="password"><br>
-    <label><input id="regObserver" type="checkbox"> Rejestruję się jako obserwator (tylko oglądanie turniejów)</label><br>
-    <button onclick="register()">Zarejestruj się</button>
-</p>
+        <section class="login-section">
+            <h2>Log in</h2>
+            <label class="field"><span>Nickname</span><input id="loginNick" autocomplete="username"></label>
+            <label class="field"><span>Password</span><input id="loginPass" type="password" autocomplete="current-password"></label>
+            <button class="btn wide" onclick="login()">Log in</button>
+            <p id="loginMsg" class="form-msg"></p>
+        </section>
 
-<p id="msg"></p>
+        <div class="divider"></div>
 
-<script>
-    const $ = id => document.getElementById(id);
+        <section class="login-section center">
+            <p class="muted">Don't have an account yet?<br>Register now!</p>
+            <button id="registerToggle" class="btn secondary" onclick="toggleRegister()">Register!</button>
 
-    async function login() {
-        const res = await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ nickname: $('loginNick').value, password: $('loginPass').value })
-        });
-        if (res.ok) {
-            window.location.href = 'app.html';
-        } else if (res.status === 401) {
-            $('msg').textContent = 'Zły nick lub hasło';
-        } else {
-            $('msg').textContent = 'Uzupełnij nick i hasło';
-        }
-    }
+            <div id="registerBox" class="collapsible">
+                <div class="collapsible-inner">
+                    <label class="field"><span>Nickname</span><input id="regNick" autocomplete="off"></label>
+                    <label class="field"><span>First name (optional)</span><input id="regFirst"></label>
+                    <label class="field"><span>Last name (optional)</span><input id="regLast"></label>
+                    <label class="field"><span>Password</span><input id="regPass" type="password" autocomplete="new-password"></label>
+                    <label class="field"><span>Repeat password</span><input id="regPass2" type="password" autocomplete="new-password"></label>
+                    <label class="check"><input id="regObserver" type="checkbox"> Register as an observer (watching tournaments only)</label>
+                    <button class="btn wide" onclick="register()">Create account</button>
+                    <p id="registerMsg" class="form-msg"></p>
+                </div>
+            </div>
+        </section>
 
-    async function register() {
-        const res = await fetch('/api/users', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                nickname: $('regNick').value,
-                firstName: $('regFirst').value,
-                lastName: $('regLast').value,
-                password: $('regPass').value,
-                observer: $('regObserver').checked
-            })
-        });
-        if (res.ok) {
-            $('loginNick').value = $('regNick').value;
-            $('msg').textContent = 'Konto utworzone, możesz się zalogować.';
-        } else if (res.status === 409) {
-            $('msg').textContent = 'Ten nick jest już zajęty';
-        } else {
-            $('msg').textContent = 'Sprawdź dane: nick jest wymagany, hasło min. 4 znaki';
-        }
-    }
+    </div>
+</div>
 
-    // jeśli sesja już istnieje, od razu do panelu
-    fetch('/api/users/me').then(res => { if (res.ok) window.location.href = 'app.html'; });
-</script>
+<div id="toast" class="toast"></div>
+
+<script src="js/api.js"></script>
+<script src="js/login.js"></script>
 </body>
 </html>

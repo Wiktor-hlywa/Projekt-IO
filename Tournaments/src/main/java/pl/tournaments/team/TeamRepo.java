@@ -1,6 +1,7 @@
 package pl.tournaments.team;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,4 +16,11 @@ public interface TeamRepo extends JpaRepository<Team, Long> {
             "from Participant p join p.team t join t.members m " +
             "where p.tournament.id = :tournamentId and m.id = :userId")
     boolean isMemberOfRegisteredTeam(@Param("tournamentId") Long tournamentId, @Param("userId") Long userId);
+
+    boolean existsByCaptainId(Long captainId);
+
+    // usuniecie uzytkownika ze wszystkich druzyn (przy usuwaniu konta)
+    @Modifying
+    @Query(value = "DELETE FROM team_members WHERE user_id = :userId", nativeQuery = true)
+    void removeUserFromAllTeams(@Param("userId") Long userId);
 }

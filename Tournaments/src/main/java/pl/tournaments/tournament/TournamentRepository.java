@@ -15,6 +15,8 @@ public interface TournamentRepository extends JpaRepository<Tournament, Long> {
 
     boolean existsByIdAndOrganizerId(Long id, Long organizerId);
 
+    boolean existsByOrganizerId(Long organizerId);
+
     @Query("select m.tournament.id from Match m where m.id = :matchId")
     Optional<Long> findTournamentIdByMatchId(@Param("matchId") Long matchId);
 }

@@ -6,6 +6,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
+import pl.tournaments.access.AccessRequestRepository;
+import pl.tournaments.team.TeamRepo;
+import pl.tournaments.tournament.TournamentRepository;
 import pl.tournaments.user.dto.RegisterRequest;
 import pl.tournaments.user.dto.UserResponse;
 
@@ -14,10 +17,17 @@ public class UserService {
 
     private final AppUserRepository repo;
     private final PasswordEncoder encoder;
+    private final TournamentRepository tournaments;
+    private final TeamRepo teams;
+    private final AccessRequestRepository accessRequests;
 
-    public UserService(AppUserRepository repo, PasswordEncoder encoder){
+    public UserService(AppUserRepository repo, PasswordEncoder encoder, TournamentRepository tournaments,
+                       TeamRepo teams, AccessRequestRepository accessRequests){
         this.encoder = encoder;
         this.repo = repo;
+        this.tournaments = tournaments;
+        this.teams = teams;
+        this.accessRequests = accessRequests;
     }
     private AppUser getUser(Long id){
         return repo.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "sucker"));
@@ -52,6 +62,41 @@ public class UserService {
         AppUser user = this.getUser(userId);
         user.setRole(newRole);
         return UserResponse.from(user);
+    }
+
+    @Transactional
+    public UserResponse updateProfile(Long userId, String firstName, String lastName){
+        AppUser user = this.getUser(userId);
+        user.setFirstName(firstName);
+        user.setLastName(lastName);
+        return UserResponse.from(user);
+    }
+
+    @Transactional
+    public void changePassword(Long userId, String currentPassword, String newPassword){
+        AppUser user = this.getUser(userId);
+        if (!encoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Aktualne haslo jest nieprawidlowe");
+        }
+        user.setPasswordHash(encoder.encode(newPassword));
+    }
+
+    // konta nie da sie usunac, dopoki uzytkownik organizuje turniej, jest kapitanem albo jest zapisany do turnieju
+    @Transactional
+    public void deleteAccount(Long userId){
+        AppUser user = this.getUser(userId);
+        if (tournaments.existsByOrganizerId(userId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie mozna usunac konta: organizujesz turniej");
+        }
+        if (teams.existsByCaptainId(userId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie mozna usunac konta: jestes kapitanem druzyny");
+        }
+        if (repo.isRegisteredInAnyTournament(userId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie mozna usunac konta: jestes zapisany do turnieju");
+        }
+        accessRequests.removeAllOfUser(userId);
+        teams.removeUserFromAllTeams(userId);
+        repo.delete(user);
     }
 
 

@@ -39,6 +39,9 @@ public class AppUser {
     public void setRole(Role r){
         this.role = r;
     }
+    public void setFirstName(String firstName) { this.firstName = firstName; }
+    public void setLastName(String lastName) { this.lastName = lastName; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public Long getId() { return id; }
     public String getNickname() { return nickname; }
     public String getFirstName() { return firstName; }

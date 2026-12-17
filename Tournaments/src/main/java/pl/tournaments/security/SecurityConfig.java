@@ -37,7 +37,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // strona bledu i statyczne pliki frontendu - dostepne bez logowania
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.html").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.html", "/css/**", "/js/**", "/img/**").permitAll()
 
                         // logowanie i rejestracja
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/users").permitAll()
@@ -54,6 +54,7 @@ public class SecurityConfig {
 
                         // szczegoly turnieju (drabinka, uczestnicy, wyniki)
                         .requestMatchers(HttpMethod.GET, "/api/tournaments/{tournamentId}/bracket").access(seeDetails)
+                        .requestMatchers(HttpMethod.GET, "/api/tournaments/{tournamentId}/participants").access(seeDetails)
 
                         // zapis / wypis samego siebie i zapis druzyny - tylko PLAYER_ORGANIZER
                         .requestMatchers("/api/tournaments/*/participants/me").hasRole("PLAYER_ORGANIZER")
