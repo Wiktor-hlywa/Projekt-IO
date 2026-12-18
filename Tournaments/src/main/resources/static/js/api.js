@@ -19,12 +19,22 @@ function esc(value) {
         .replace(/'/g, '&#39;');
 }
 
+// token CSRF z ciasteczka XSRF-TOKEN (ustawia je Spring Security)
+function csrfToken() {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : null;
+}
+
 // zapytanie do backendu -> { ok, status, data }
 async function api(method, url, body) {
     const options = { method: method, headers: {} };
     if (body !== undefined) {
         options.headers['Content-Type'] = 'application/json';
         options.body = JSON.stringify(body);
+    }
+    if (method !== 'GET') {
+        const token = csrfToken();
+        if (token) options.headers['X-XSRF-TOKEN'] = token;
     }
     const res = await fetch(url, options);
 

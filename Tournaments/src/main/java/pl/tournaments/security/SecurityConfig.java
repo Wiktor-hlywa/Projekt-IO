@@ -17,6 +17,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 @Configuration
 @EnableWebSecurity
@@ -33,7 +35,13 @@ public class SecurityConfig {
         AuthorizationManager<RequestAuthorizationContext> seeDetails = (authentication, ctx) ->
                 new AuthorizationDecision(access.canSeeDetails(authentication.get(), idFrom(ctx, "tournamentId")));
 
-        http.csrf(csrf -> csrf.disable())
+        // CSRF: token lezy w ciasteczku XSRF-TOKEN, front odsyla go w naglowku X-XSRF-TOKEN
+        CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
+        csrfHandler.setCsrfRequestAttributeName(null); // token od razu przy kazdym zapytaniu, zeby ciasteczko bylo juz na stronie logowania
+
+        http.csrf(csrf -> csrf
+                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRequestHandler(csrfHandler))
                 .authorizeHttpRequests(auth -> auth
                         // strona bledu i statyczne pliki frontendu - dostepne bez logowania
                         .requestMatchers("/error").permitAll()

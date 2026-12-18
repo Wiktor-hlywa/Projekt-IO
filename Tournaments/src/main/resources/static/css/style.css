@@ -327,6 +327,40 @@ input:focus, select:focus { border-color: var(--accent-text); }
 .mini-bracket-box { position: relative; overflow: hidden; }
 .mini-bracket-box > div { transform-origin: top left; }
 
+/* ===== mistrz turnieju i "live" ===== */
+
+.champion {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 6px;
+    padding: 14px 18px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-md);
+    background: linear-gradient(90deg, var(--accent-soft), transparent);
+}
+.trophy {
+    width: 46px;
+    height: 46px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.trophy svg, .mini-champion svg { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.trophy svg { width: 26px; height: 26px; }
+.champion-label { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); }
+.champion-name { font-size: 22px; font-weight: 700; }
+
+.mini-champion { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; font-size: 13px; color: var(--accent-text); }
+.mini-champion svg { width: 15px; height: 15px; stroke: var(--accent-text); }
+
+.live-hint { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--muted); }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-text); animation: pulse 1.6s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
 /* ===== komunikaty ===== */
 
 .toast {

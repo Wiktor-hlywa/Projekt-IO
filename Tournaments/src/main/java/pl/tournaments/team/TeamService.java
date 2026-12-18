@@ -18,11 +18,13 @@ public class TeamService {
     private final AppUserRepository repoUser;
 
     private AppUser getUser(Long id){
-        return repoUser.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "sucker"));
+        return repoUser.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Nie ma takiego gracza - szukaliśmy nawet pod dywanem"));
     }
 
     private Team getTeam(Long id){
-        return repoTeam.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "sucker"));
+        return repoTeam.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Nie ma takiej drużyny - chyba poszła na wagary"));
     }
 
     public TeamService(TeamRepo repoTeam, AppUserRepository repoUser){
@@ -33,7 +35,7 @@ public class TeamService {
     @Transactional
     public TeamResponse create(CreateTeamRequest req, Long captainId){
         if(repoTeam.existsByName(req.name())){
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "suck my dick");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Drużyna o tej nazwie już istnieje - czas na odrobinę kreatywności");
 
         }
         AppUser captain = getUser(captainId);
@@ -53,7 +55,7 @@ public class TeamService {
         this.requireCaptain(getTeam(teamId), currentUserId);
         Team team = getTeam(teamId);
         if(!team.getMembers().add(getUser(userId))){
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "piss off");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ten gracz już jest w drużynie - klonowania jeszcze nie obsługujemy");
         }
         return TeamResponse.from(team);
 
@@ -64,10 +66,10 @@ public class TeamService {
         this.requireCaptain(getTeam(teamId), currentUserId);
         Team team = getTeam(teamId);
         if(team.getCaptain() != null &&team.getCaptain().getId().equals(userId)){
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "poop");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Kapitan schodzi ze statku ostatni - nie można usunąć kapitana z drużyny");
         }
         if(!team.getMembers().remove(getUser(userId))){
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "crap");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tego gracza nie ma w drużynie - trudno wyrzucić kogoś, kogo nie ma");
 
         }
         return TeamResponse.from(team);
@@ -82,7 +84,7 @@ public class TeamService {
 
     private void requireCaptain(Team team, Long currentUserId){
         if(team.getCaptain() == null || !team.getCaptain().getId().equals(currentUserId)){
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "poop");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tylko kapitan może wydawać rozkazy w tej drużynie");
         }
     }
 

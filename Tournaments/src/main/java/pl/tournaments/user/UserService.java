@@ -30,12 +30,14 @@ public class UserService {
         this.accessRequests = accessRequests;
     }
     private AppUser getUser(Long id){
-        return repo.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "sucker"));
+        return repo.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Użytkownik o id " + id + " zaginął w akcji - nie ma go w bazie"));
     }
     @Transactional
     public UserResponse register(RegisterRequest req) {
         if (repo.existsByNickname(req.nickname())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, req.nickname() + " fuck you " + req.nickname());
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Nick \"" + req.nickname() + "\" jest już zajęty - ktoś był szybszy!");
         }
         String passwordHash = encoder.encode(req.password());
         Role role = Boolean.TRUE.equals(req.observer()) ? Role.OBSERVER : Role.PLAYER_ORGANIZER;

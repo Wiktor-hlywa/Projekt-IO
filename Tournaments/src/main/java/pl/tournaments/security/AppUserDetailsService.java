@@ -20,6 +20,6 @@ public class AppUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String nickname) throws UsernameNotFoundException {
         return repo.findByNickname(nickname)
                 .map(AuthenticatedUser::from)
-                .orElseThrow(() -> new UsernameNotFoundException("suck my balls"));
+                .orElseThrow(() -> new UsernameNotFoundException("Nie znamy gracza o takim nicku"));
     }
 }

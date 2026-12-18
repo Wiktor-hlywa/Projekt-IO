@@ -25,6 +25,11 @@ const NOT_READY = 'Not available yet.';
 
 const AVATAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
 
+const TROPHY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M9 20h6M10 17h4"/></svg>';
+
+const REFRESH_MS = 5000;     // co ile odswiezac drabinke trwajacego turnieju
+let bracketTimer = null;
+
 // ================= start i nawigacja =================
 
 async function init() {
@@ -63,6 +68,7 @@ function refreshView() {
 }
 
 async function showCurrent(keepScroll) {
+    stopBracketRefresh();
     $('backBar').classList.toggle('hidden', viewStack.length <= 1);
     const y = window.scrollY;
     await viewStack[viewStack.length - 1]();
@@ -198,7 +204,9 @@ async function fillRecentBracket(cardId, list, emptyText) {
         box.innerHTML = empty('Could not load the ladderboard.');
         return;
     }
-    box.innerHTML = `<div class="mini-caption"><span>${esc(t.name)}</span>${badge(t.status)}</div><div class="mini-bracket-box"></div>`;
+    const champion = t.status === 'FINISHED' ? championOf(b.matches) : null;
+    const championHtml = champion ? `<span class="mini-champion">${TROPHY_SVG}${esc(champion)}</span>` : '';
+    box.innerHTML = `<div class="mini-caption"><span>${esc(t.name)}${championHtml}</span>${badge(t.status)}</div><div class="mini-bracket-box"></div>`;
     renderMiniBracket(box.querySelector('.mini-bracket-box'), b.matches, 240);
     const cardEl = $(cardId);
     cardEl.classList.add('clickable');
@@ -652,7 +660,16 @@ async function renderTournament(tournamentId) {
     // --- drabinka ---
     let bracketHtml;
     if (bracket.state === 'ok') {
-        bracketHtml = '<div class="bracket-scroll"><div id="bracketFull"></div></div><div id="resultPicker"></div>';
+        bracketHtml = '';
+        const champion = t.status === 'FINISHED' ? championOf(bracket.matches) : null;
+        if (champion) {
+            bracketHtml += `<div class="champion"><span class="trophy">${TROPHY_SVG}</span>`
+                + `<div><div class="champion-label">Champion</div><div class="champion-name">${esc(champion)}</div></div></div>`;
+        }
+        if (t.status === 'IN_PROGRESS') {
+            bracketHtml += '<p class="live-hint"><span class="live-dot"></span>Live - updates every few seconds</p>';
+        }
+        bracketHtml += '<div class="bracket-scroll"><div id="bracketFull"></div></div><div id="resultPicker"></div>';
     } else if (bracket.state === 'forbidden') {
         bracketHtml = empty('You can see the ladderboard after the organizer accepts your request.');
     } else if (bracket.state === 'empty') {
@@ -682,7 +699,43 @@ async function renderTournament(tournamentId) {
         if (canReport) {
             $('resultPicker').innerHTML = '<p class="empty">Click a highlighted match to enter its result.</p>';
         }
+        if (t.status === 'IN_PROGRESS') {
+            startBracketRefresh(t.id, bracket.matches, canReport);
+        }
     }
+}
+
+// zwyciezca finalu (mecz z najwyzsza runda)
+function championOf(matches) {
+    let final = null;
+    matches.forEach(m => { if (!final || m.round > final.round) final = m; });
+    return final && final.winnerName ? final.winnerName : null;
+}
+
+// co kilka sekund pobiera drabinke i przerysowuje ja, gdy cos sie zmienilo
+function startBracketRefresh(tournamentId, matches, canReport) {
+    let last = JSON.stringify(matches);
+    bracketTimer = setInterval(async () => {
+        if (!$('bracketFull')) {
+            stopBracketRefresh();
+            return;
+        }
+        const b = await getBracket(tournamentId);
+        if (b.state !== 'ok') return;
+        const current = JSON.stringify(b.matches);
+        if (current === last) return;
+        last = current;
+        if (championOf(b.matches)) {
+            refreshView();          // final rozstrzygniety -> pelne odswiezenie (baner mistrza)
+            return;
+        }
+        renderBracket($('bracketFull'), b.matches, { onMatchClick: canReport ? showResultPicker : null });
+    }, REFRESH_MS);
+}
+
+function stopBracketRefresh() {
+    clearInterval(bracketTimer);
+    bracketTimer = null;
 }
 
 function tournamentActions(t, canManage, isPlayer, bracket, myRequest, teams) {
