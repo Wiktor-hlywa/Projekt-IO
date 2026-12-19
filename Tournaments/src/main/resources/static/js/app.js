@@ -381,13 +381,42 @@ async function loadUsersAdmin() {
         const name = [u.firstName, u.lastName].filter(Boolean).join(' ');
         const controls = u.id === me.id
             ? '<span class="muted small">you</span>'
-            : `<select id="role-${u.id}" style="width:auto">${options}</select>${btn('Save', `saveRole(${u.id})`)}`;
+            : `<select id="role-${u.id}" style="width:auto">${options}</select>${btn('Save', `saveRole(${u.id})`)}`
+              + `<input id="pass-${u.id}" type="password" placeholder="New password" autocomplete="new-password" style="width:160px">`
+              + btn('Reset password', `resetPassword(${u.id})`, 'secondary')
+              + `<button class="btn small danger" onclick="event.stopPropagation(); confirmClick(this, () => deleteUser(${u.id}))">Delete</button>`;
         return `<div class="item">
             <div class="item-main"><div class="item-title">${esc(u.nickname)}</div><div class="item-sub">${esc(name || 'no name')}</div></div>
             <div class="item-side">${controls}</div>
         </div>`;
     });
     $('usersBox').innerHTML = rows.length ? '<div class="list">' + rows.join('') + '</div>' : empty('No users.');
+}
+
+async function resetPassword(userId) {
+    const input = $('pass-' + userId);
+    const newPassword = input.value;
+    if (newPassword.length < 4 || newPassword.length > 30) {
+        toast('The new password needs 4-30 characters.', true);
+        return;
+    }
+    const r = await api('PUT', `/api/users/${userId}/password`, { newPassword: newPassword });
+    if (r.ok) {
+        input.value = '';
+        toast('Password reset. Pass the new password to the user.');
+    } else {
+        toast(errorText(r, 'Could not reset the password.'), true);
+    }
+}
+
+async function deleteUser(userId) {
+    const r = await api('DELETE', `/api/users/${userId}`);
+    if (r.ok) {
+        toast('User deleted.');
+        loadUsersAdmin();
+    } else {
+        toast(errorText(r, 'Could not delete the user.'), true);
+    }
 }
 
 async function saveRole(userId) {
