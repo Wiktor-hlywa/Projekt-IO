@@ -11,6 +11,7 @@ import pl.tournaments.security.AuthenticatedUser;
 import pl.tournaments.user.dto.ChangePasswordRequest;
 import pl.tournaments.user.dto.ChangeRoleRequest;
 import pl.tournaments.user.dto.RegisterRequest;
+import pl.tournaments.user.dto.ResetPasswordRequest;
 import pl.tournaments.user.dto.UpdateProfileRequest;
 import pl.tournaments.user.dto.UserResponse;
 
@@ -43,6 +44,20 @@ public class UserController {
     @PatchMapping("/{id}/role")
     public UserResponse changeRole(@PathVariable Long id, @Valid @RequestBody ChangeRoleRequest req){
         return service.changeRole(id, req.role());
+    }
+
+    // reset hasla dowolnego uzytkownika (tylko admin - pilnuje tego SecurityConfig)
+    @PutMapping("/{id}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest req){
+        service.resetPassword(id, req.newPassword());
+    }
+
+    // usuniecie dowolnego uzytkownika (tylko admin - pilnuje tego SecurityConfig)
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteUser(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user){
+        service.deleteUser(id, user.id());
     }
 
     @GetMapping("/me")

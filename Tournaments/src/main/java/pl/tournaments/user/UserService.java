@@ -83,22 +83,38 @@ public class UserService {
         user.setPasswordHash(encoder.encode(newPassword));
     }
 
+    // reset hasla przez admina - bez podawania starego hasla
+    @Transactional
+    public void resetPassword(Long userId, String newPassword){
+        AppUser user = this.getUser(userId);
+        user.setPasswordHash(encoder.encode(newPassword));
+    }
+
     // konta nie da sie usunac, dopoki uzytkownik organizuje turniej, jest kapitanem albo jest zapisany do turnieju
     @Transactional
     public void deleteAccount(Long userId){
         AppUser user = this.getUser(userId);
         if (tournaments.existsByOrganizerId(userId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie mozna usunac konta: organizujesz turniej");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie mozna usunac konta: uzytkownik organizuje turniej");
         }
         if (teams.existsByCaptainId(userId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie mozna usunac konta: jestes kapitanem druzyny");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie mozna usunac konta: uzytkownik jest kapitanem druzyny");
         }
         if (repo.isRegisteredInAnyTournament(userId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie mozna usunac konta: jestes zapisany do turnieju");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie mozna usunac konta: uzytkownik jest zapisany do turnieju");
         }
         accessRequests.removeAllOfUser(userId);
         teams.removeUserFromAllTeams(userId);
         repo.delete(user);
+    }
+
+    // usuniecie uzytkownika przez admina - te same blokady co przy usuwaniu wlasnego konta
+    @Transactional
+    public void deleteUser(Long userId, Long currentUserId){
+        if (userId.equals(currentUserId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Swoje konto usuniesz w ustawieniach konta");
+        }
+        this.deleteAccount(userId);
     }
 
 

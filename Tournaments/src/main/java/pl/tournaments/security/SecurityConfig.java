@@ -52,6 +52,10 @@ public class SecurityConfig {
 
                         // uzytkownicy
                         .requestMatchers(HttpMethod.PATCH, "/api/users/*/role").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/users/me/password").authenticated()   // wlasne haslo - przed regula admina!
+                        .requestMatchers(HttpMethod.PUT, "/api/users/*/password").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/users/me").authenticated()       // wlasne konto - przed regula admina!
+                        .requestMatchers(HttpMethod.DELETE, "/api/users/*").hasRole("ADMIN")
 
                         // druzyny - zakladanie i zmiana skladu tylko PLAYER_ORGANIZER (obserwator tylko oglada)
                         .requestMatchers(HttpMethod.POST, "/api/teams/**").hasRole("PLAYER_ORGANIZER")
