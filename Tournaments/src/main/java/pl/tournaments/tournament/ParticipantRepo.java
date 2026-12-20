@@ -18,6 +18,10 @@ public interface ParticipantRepo extends JpaRepository<Participant, Long> {
 
     public boolean existsByTournamentIdAndUserId(Long tournamentId, Long userId);
 
+    boolean existsByTournamentIdAndTeamId(Long tournamentId, Long teamId);
+
+    long countByTournamentId(Long tournamentId);
+
     @EntityGraph(attributePaths = {"user", "team"})
     List<Participant> findByTournamentId(Long tournamentId);
 }

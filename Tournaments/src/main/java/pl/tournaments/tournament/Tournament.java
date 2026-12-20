@@ -35,15 +35,20 @@ public class Tournament {
     @Column(nullable = false)
     private Integer maxParticipants;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private TournamentOpenness openness = TournamentOpenness.CLOSED;
+
     protected Tournament() {}
 
     public Tournament(String name, LocalDate startDate, String location,
-                      AppUser organizer, TournamentType type, int maxParticipants) {
+                      AppUser organizer, TournamentType type, int maxParticipants, TournamentOpenness openness) {
         this.name = name;
         this.startDate = startDate;
         this.location = location;
         this.organizer = organizer;
         this.type = type;
+        this.openness = openness;
         this.maxParticipants = maxParticipants;
     }
 
@@ -56,4 +61,5 @@ public class Tournament {
     public TournamentStatus getStatus() { return status; }
     public Integer getMaxParticipants() { return maxParticipants; }
     public void setStatus(TournamentStatus status) {this.status = status;}
+    public TournamentOpenness getOpenness() { return openness; }
 }

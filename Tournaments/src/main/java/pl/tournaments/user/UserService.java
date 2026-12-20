@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import pl.tournaments.access.AccessRequestRepository;
+import pl.tournaments.registration.RegistrationRequestRepository;
 import pl.tournaments.team.TeamRepo;
 import pl.tournaments.tournament.TournamentRepository;
 import pl.tournaments.user.dto.RegisterRequest;
@@ -20,14 +21,17 @@ public class UserService {
     private final TournamentRepository tournaments;
     private final TeamRepo teams;
     private final AccessRequestRepository accessRequests;
+    private final RegistrationRequestRepository registrationRequests;
 
     public UserService(AppUserRepository repo, PasswordEncoder encoder, TournamentRepository tournaments,
-                       TeamRepo teams, AccessRequestRepository accessRequests){
+                       TeamRepo teams, AccessRequestRepository accessRequests,
+                       RegistrationRequestRepository registrationRequests){
         this.encoder = encoder;
         this.repo = repo;
         this.tournaments = tournaments;
         this.teams = teams;
         this.accessRequests = accessRequests;
+        this.registrationRequests = registrationRequests;
     }
     private AppUser getUser(Long id){
         return repo.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
@@ -104,6 +108,7 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie mozna usunac konta: uzytkownik jest zapisany do turnieju");
         }
         accessRequests.removeAllOfUser(userId);
+        registrationRequests.deleteByRequesterId(userId);
         teams.removeUserFromAllTeams(userId);
         repo.delete(user);
     }

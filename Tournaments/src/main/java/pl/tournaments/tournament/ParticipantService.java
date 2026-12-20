@@ -10,6 +10,8 @@ import pl.tournaments.user.AppUser;
 import pl.tournaments.user.AppUserRepository;
 import pl.tournaments.user.Role;
 import pl.tournaments.tournament.TournamentRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -29,23 +31,60 @@ public class ParticipantService {
 
     @Transactional 
     public void registerPlayer(Long tournamentId, Long userId) {        
-        Tournament t = getTournament(tournamentId);
+        Tournament t = getTournamentForUpdate(tournamentId);
         AppUser u = getAppUser(userId);
 
         requireRegistrable(t);
+        requireType(t, TournamentType.INDIVIDUAL);
 
         requirePlayer(u);
+        requireNotOrganizer(t, userId);
         requireNotRegisteredToTournament(tournamentId, userId);
+        requireAvailableSlot(tournamentId, t.getMaxParticipants());
 
         participantRepo.save(Participant.ofUser(t, u));
     }
 
     @Transactional
-    public void registerTeam(Long tournamentId, Long teamId) { // Jeśli rejestruję drużynę, to nie wszyscy członkowie grają w turnieju
-        Tournament t = getTournament(tournamentId);
+    public void registerSelfPlayer(Long tournamentId, Long userId) {
+        Tournament t = getTournamentForUpdate(tournamentId);
+        requireRegistrable(t);
+        requireType(t, TournamentType.INDIVIDUAL);
+        if (t.getOpenness() != TournamentOpenness.OPEN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Turniej jest zamkniety — wyslij prosbe o zapis");
+        }
+
+        AppUser user = getAppUser(userId);
+        requirePlayer(user);
+        requireNotOrganizer(t, userId);
+        requireNotRegisteredToTournament(tournamentId, userId);
+        requireAvailableSlot(tournamentId, t.getMaxParticipants());
+        participantRepo.save(Participant.ofUser(t, user));
+    }
+
+    @Transactional
+    public void registerTeam(Long tournamentId, Long teamId, Long actorId, Role actorRole) {
+        Tournament t = getTournamentForUpdate(tournamentId);
         Team team = getTeam(teamId);
 
         requireRegistrable(t);
+        requireType(t, TournamentType.TEAM);
+        boolean organizer = actorRole == Role.ADMIN || t.getOrganizer().getId().equals(actorId);
+        boolean captain = team.getCaptain() != null && team.getCaptain().getId().equals(actorId);
+        if (!organizer && !captain) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Tylko kapitan druzyny lub organizator moze zapisac druzyne");
+        }
+        requireTeamDoesNotIncludeOrganizer(t, team);
+        if (!organizer && t.getOpenness() != TournamentOpenness.OPEN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Turniej jest zamkniety — kapitan musi wyslac prosbe o zapis");
+        }
+        if (participantRepo.existsByTournamentIdAndTeamId(tournamentId, teamId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Druzyna jest juz zapisana do turnieju");
+        }
+        requireAvailableSlot(tournamentId, t.getMaxParticipants());
 
         participantRepo.save(Participant.ofTeam(t, team));
     }
@@ -69,6 +108,11 @@ public class ParticipantService {
         return tournamentRepo.findById(tournamentId).orElseThrow(() -> new IllegalArgumentException("Nie znaleziono turnieju"));
     }
 
+    private Tournament getTournamentForUpdate(Long tournamentId) {
+        return tournamentRepo.findByIdForUpdate(tournamentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono turnieju"));
+    }
+
     private Team getTeam(Long teamId) {
         return teamRepo.findById(teamId).orElseThrow(() -> new IllegalArgumentException("Nie znaleziono drużyny"));
     }
@@ -79,7 +123,35 @@ public class ParticipantService {
 
     private void requireRegistrable(Tournament t) {
         if (t.getStatus() != TournamentStatus.REGISTRATION) {
-            throw new IllegalArgumentException("Nie można zarejestrować gracza do turnieju, który nie jest w fazie rejestracji");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Nie mozna zapisac do turnieju, ktory nie jest w fazie rejestracji");
+        }
+    }
+
+    private void requireType(Tournament tournament, TournamentType type) {
+        if (tournament.getType() != type) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nieprawidlowy typ uczestnika turnieju");
+        }
+    }
+
+    private void requireNotOrganizer(Tournament tournament, Long userId) {
+        if (tournament.getOrganizer().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Organizator nie moze uczestniczyc we wlasnym turnieju");
+        }
+    }
+
+    private void requireTeamDoesNotIncludeOrganizer(Tournament tournament, Team team) {
+        Long organizerId = tournament.getOrganizer().getId();
+        if (team.getMembers().stream().anyMatch(member -> organizerId.equals(member.getId()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Druzyna organizatora nie moze uczestniczyc w jego turnieju");
+        }
+    }
+
+    private void requireAvailableSlot(Long tournamentId, Integer maxParticipants) {
+        if (participantRepo.countByTournamentId(tournamentId) >= maxParticipants) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Turniej osiagnal limit uczestnikow");
         }
     }
 

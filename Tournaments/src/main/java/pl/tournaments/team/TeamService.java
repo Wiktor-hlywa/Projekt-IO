@@ -54,6 +54,10 @@ public class TeamService {
     public TeamResponse addMember(Long teamId, Long userId, Long currentUserId){
         this.requireCaptain(getTeam(teamId), currentUserId);
         Team team = getTeam(teamId);
+        if (repoTeam.isRegisteredInOrganizersTournament(teamId, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Organizator nie moze dolaczyc do druzyny zapisanej do jego turnieju");
+        }
         if(!team.getMembers().add(getUser(userId))){
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ten gracz już jest w drużynie - klonowania jeszcze nie obsługujemy");
         }

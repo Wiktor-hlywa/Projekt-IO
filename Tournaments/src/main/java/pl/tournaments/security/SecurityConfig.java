@@ -60,9 +60,19 @@ public class SecurityConfig {
                         // druzyny - zakladanie i zmiana skladu tylko PLAYER_ORGANIZER (obserwator tylko oglada)
                         .requestMatchers(HttpMethod.POST, "/api/teams/**").hasRole("PLAYER_ORGANIZER")
                         .requestMatchers(HttpMethod.DELETE, "/api/teams/**").hasRole("PLAYER_ORGANIZER")
+                        .requestMatchers(HttpMethod.POST, "/api/tournaments/*/participants/teams")
+                                .hasAnyRole("PLAYER_ORGANIZER", "ADMIN")
 
                         // prosba o wglad w szczegoly turnieju
                         .requestMatchers(HttpMethod.POST, "/api/tournaments/*/access-requests").hasAnyRole("PLAYER_ORGANIZER", "OBSERVER")
+
+                        // prosby o zapis do turnieju
+                        .requestMatchers(HttpMethod.POST, "/api/tournaments/*/registration-requests").hasRole("PLAYER_ORGANIZER")
+                        .requestMatchers(HttpMethod.GET, "/api/registration-requests/mine").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/registration-requests/*/accept",
+                                "/api/registration-requests/*/reject").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/tournaments/{tournamentId}/registration-requests")
+                                .access(manageTournament)
 
                         // szczegoly turnieju (drabinka, uczestnicy, wyniki)
                         .requestMatchers(HttpMethod.GET, "/api/tournaments/{tournamentId}/bracket").access(seeDetails)
@@ -70,7 +80,6 @@ public class SecurityConfig {
 
                         // zapis / wypis samego siebie i zapis druzyny - tylko PLAYER_ORGANIZER
                         .requestMatchers("/api/tournaments/*/participants/me").hasRole("PLAYER_ORGANIZER")
-                        .requestMatchers(HttpMethod.POST, "/api/tournaments/*/participants/teams").hasRole("PLAYER_ORGANIZER")
 
                         // tworzenie turnieju
                         .requestMatchers(HttpMethod.POST, "/api/tournaments").hasAnyRole("PLAYER_ORGANIZER", "ADMIN")

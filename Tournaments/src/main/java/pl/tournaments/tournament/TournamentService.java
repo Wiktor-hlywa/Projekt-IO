@@ -42,7 +42,7 @@ public class TournamentService {
 
         Tournament tournament = new Tournament(
                 req.name(), req.startDate(), req.location(),
-                organizer, req.type(), req.maxParticipants());
+                organizer, req.type(), req.maxParticipants(), req.openness());
 
         return TournamentResponse.from(tournaments.save(tournament));
     }
