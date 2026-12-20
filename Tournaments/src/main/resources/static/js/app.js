@@ -1,10 +1,4 @@
 // ===== tourn_amen - panel po zalogowaniu =====
-//
-// Endpointy, ktorych jeszcze nie ma w backendzie (front jest gotowy i czeka na nie):
-//   GET /api/tournaments/{id}/participants
-//       -> [{ id, userId, nickname, teamId, teamName }]   (id = id uczestnika)
-// Dopoki ich nie ma, odpowiednie miejsca pokazuja "Not available yet".
-
 let me = null;              // zalogowany uzytkownik (GET /api/users/me)
 const viewStack = [];       // historia widokow dla przycisku Back
 

@@ -5,10 +5,13 @@ import org.springframework.stereotype.Service;
 import jakarta.transaction.Transactional;
 import pl.tournaments.team.Team;
 import pl.tournaments.team.TeamRepo;
+import pl.tournaments.tournament.dto.ParticipantResponse;
 import pl.tournaments.user.AppUser;
 import pl.tournaments.user.AppUserRepository;
 import pl.tournaments.user.Role;
 import pl.tournaments.tournament.TournamentRepository;
+
+import java.util.List;
 
 @Service
 public class ParticipantService {
@@ -45,6 +48,13 @@ public class ParticipantService {
         requireRegistrable(t);
 
         participantRepo.save(Participant.ofTeam(t, team));
+    }
+
+    @Transactional
+    public List<ParticipantResponse> findByTournamentId(Long tournamentId) {
+        return participantRepo.findByTournamentId(tournamentId).stream()
+                .map(ParticipantResponse::from)
+                .toList();
     }
 
     @Transactional
