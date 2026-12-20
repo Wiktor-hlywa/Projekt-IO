@@ -17,11 +17,14 @@ import java.util.List;
 public class TournamentService {
 
     private final TournamentRepository tournaments;
+    private final ParticipantRepo participants;
     private final AppUserRepository users;
     private final BracketService bracketService;
 
-    public TournamentService(TournamentRepository tournaments, AppUserRepository users, BracketService bracketService) {
+    public TournamentService(TournamentRepository tournaments, ParticipantRepo participants,
+                             AppUserRepository users, BracketService bracketService) {
         this.tournaments = tournaments;
+        this.participants = participants;
         this.users = users;
         this.bracketService = bracketService;
     }
@@ -78,6 +81,22 @@ public class TournamentService {
     @Transactional(readOnly = true)
     public List<TournamentResponse> findAll() {
         return tournaments.findAllByOrderByIdDesc().stream()
+                .map(TournamentResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TournamentResponse> findAllByParticipantUserId(Long userId) {
+        return participants.findByUserIdOrderByTournamentIdDesc(userId).stream()
+                .map(Participant::getTournament)
+                .map(TournamentResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TournamentResponse> findAllByParticipantTeamId(Long teamId) {
+        return participants.findByTeamIdOrderByTournamentIdDesc(teamId).stream()
+                .map(Participant::getTournament)
                 .map(TournamentResponse::from)
                 .toList();
     }
