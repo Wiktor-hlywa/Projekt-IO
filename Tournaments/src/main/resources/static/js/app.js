@@ -1,9 +1,6 @@
 // ===== tourn_amen - panel po zalogowaniu =====
 //
 // Endpointy, ktorych jeszcze nie ma w backendzie (front jest gotowy i czeka na nie):
-//   GET /api/tournaments/playing
-//       -> turnieje, w ktorych gra zalogowany uzytkownik (sam albo w druzynie),
-//          ten sam format co GET /api/tournaments
 //   GET /api/tournaments/{id}/participants
 //       -> [{ id, userId, nickname, teamId, teamName }]   (id = id uczestnika)
 // Dopoki ich nie ma, odpowiednie miejsca pokazuja "Not available yet".
@@ -93,7 +90,7 @@ async function getMyRequests() {
     return r.ok ? r.data : [];
 }
 
-// null = endpointu jeszcze nie ma
+// null oznacza, ze pobranie turniejow nie powiodlo sie
 async function getPlaying() {
     const r = await api('GET', '/api/tournaments/playing');
     return r.ok && Array.isArray(r.data) ? r.data : null;

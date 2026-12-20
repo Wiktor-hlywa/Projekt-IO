@@ -50,4 +50,19 @@ public class TournamentController {
     public List<TournamentResponse> list() {
         return service.findAll();
     }
+
+    @GetMapping("/playing")
+    public List<TournamentResponse> listPlaying(@AuthenticationPrincipal AuthenticatedUser currentUser) {
+        return service.findAllByParticipantUserId(currentUser.id());
+    }
+
+    @GetMapping("/participants/users/{userId}")
+    public List<TournamentResponse> listByUserParticipant(@PathVariable Long userId) {
+        return service.findAllByParticipantUserId(userId);
+    }
+
+    @GetMapping("/participants/teams/{teamId}")
+    public List<TournamentResponse> listByTeamParticipant(@PathVariable Long teamId) {
+        return service.findAllByParticipantTeamId(teamId);
+    }
 }
