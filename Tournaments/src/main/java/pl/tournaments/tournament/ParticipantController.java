@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import pl.tournaments.security.AuthenticatedUser;
 import pl.tournaments.tournament.dto.ParticipantResponse;
 
 import java.util.List;
@@ -35,8 +37,9 @@ public class ParticipantController {
 
     @PostMapping("/teams")
     @ResponseStatus (HttpStatus.CREATED)
-    public void registerTeam(@PathVariable Long tournamentId, @RequestParam Long teamId) {
-        service.registerTeam(tournamentId, teamId);
+    public void registerTeam(@PathVariable Long tournamentId, @RequestParam Long teamId,
+                             @AuthenticationPrincipal AuthenticatedUser currentUser) {
+        service.registerTeam(tournamentId, teamId, currentUser.id(), currentUser.role());
     }
 
     @DeleteMapping("/{userId}")

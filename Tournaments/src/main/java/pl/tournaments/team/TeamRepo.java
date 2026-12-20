@@ -17,6 +17,10 @@ public interface TeamRepo extends JpaRepository<Team, Long> {
             "where p.tournament.id = :tournamentId and m.id = :userId")
     boolean isMemberOfRegisteredTeam(@Param("tournamentId") Long tournamentId, @Param("userId") Long userId);
 
+    @Query("select case when count(p) > 0 then true else false end " +
+            "from Participant p where p.team.id = :teamId and p.tournament.organizer.id = :userId")
+    boolean isRegisteredInOrganizersTournament(@Param("teamId") Long teamId, @Param("userId") Long userId);
+
     boolean existsByCaptainId(Long captainId);
 
     // usuniecie uzytkownika ze wszystkich druzyn (przy usuwaniu konta)

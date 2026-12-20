@@ -25,7 +25,7 @@ public class MyParticipationController {
     @ResponseStatus(HttpStatus.CREATED)
     public void register(@PathVariable Long tournamentId,
                          @AuthenticationPrincipal AuthenticatedUser currentUser) {
-        service.registerPlayer(tournamentId, currentUser.id());
+        service.registerSelfPlayer(tournamentId, currentUser.id());
     }
 
     @DeleteMapping

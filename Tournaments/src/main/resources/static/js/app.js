@@ -84,6 +84,12 @@ async function getMyRequests() {
     return r.ok ? r.data : [];
 }
 
+async function getMyRegistrationRequests() {
+    if (me.role !== 'PLAYER_ORGANIZER') return [];
+    const r = await api('GET', '/api/registration-requests/mine');
+    return r.ok ? r.data : [];
+}
+
 // null oznacza, ze pobranie turniejow nie powiodlo sie
 async function getPlaying() {
     const r = await api('GET', '/api/tournaments/playing');
@@ -149,6 +155,7 @@ function empty(text) {
 function tournamentItem(t, actions) {
     const sub = [
         t.type === 'TEAM' ? 'Team' : 'Individual',
+        t.openness === 'CLOSED' ? 'Closed registration' : 'Open registration',
         t.startDate || 'no date',
         t.location || 'no location',
         'by ' + t.organizer
@@ -236,8 +243,11 @@ async function renderObserverHome() {
 // ----- gracz / organizator -----
 
 async function renderPlayerHome() {
-    const [tournaments, requests, playing] = await Promise.all([getTournaments(), getMyRequests(), getPlaying()]);
+    const [tournaments, requests, playing, registrationRequests, teams] = await Promise.all([
+        getTournaments(), getMyRequests(), getPlaying(), getMyRegistrationRequests(), getTeams()
+    ]);
     const organized = tournaments.filter(isMine);
+    const captainTeams = teams.filter(team => team.captainId === me.id);
 
     $('view').innerHTML = `
         <div class="role-label">As a player</div>
@@ -254,9 +264,11 @@ async function renderPlayerHome() {
 
         ${section('Create a tournament', createTournamentForm())}
         ${section('Access requests to my tournaments', '<div id="incomingRequests">' + empty('Loading...') + '</div>')}
-        ${browseSection(tournaments, requests)}
+        ${section('Registration requests to my tournaments', '<div id="incomingRegistrationRequests">' + empty('Loading...') + '</div>')}
+        ${browseSection(tournaments, requests, registrationRequests, captainTeams, playing || [])}
         ${section('My teams', '<div id="teamsBox">' + empty('Loading...') + '</div>')}
         ${section('My requests', requestsList(requests))}
+        ${section('My registration requests', registrationRequestsList(registrationRequests))}
         <div class="actions"><button class="btn secondary" onclick="openAllBrackets()">Show all ladderboards</button></div>
     `;
     renderBrowseList();
@@ -275,6 +287,9 @@ function createTournamentForm() {
             <label class="field"><span>Type</span>
                 <select id="newType"><option value="INDIVIDUAL">Individual</option><option value="TEAM">Team</option></select>
             </label>
+            <label class="field"><span>Registration</span>
+                <select id="newOpenness"><option value="OPEN">Open</option><option value="CLOSED">Closed</option></select>
+            </label>
             <label class="field"><span>Max participants</span><input id="newMax" type="number" min="2" value="8"></label>
         </div>
         <button class="btn" onclick="createTournament()">Create tournament</button>`;
@@ -286,7 +301,8 @@ async function createTournament() {
         startDate: $('newDate').value || null,
         location: $('newLocation').value.trim() || null,
         type: $('newType').value,
-        maxParticipants: Number($('newMax').value)
+        maxParticipants: Number($('newMax').value),
+        openness: $('newOpenness').value
     };
     if (!body.name) {
         toast('Enter the tournament name.', true);
@@ -307,18 +323,34 @@ async function createTournament() {
 
 async function loadIncomingRequests(organized) {
     const box = $('incomingRequests');
+    const registrationBox = $('incomingRegistrationRequests');
     if (organized.length === 0) {
         box.innerHTML = empty('Requests appear here when you organize a tournament.');
+        registrationBox.innerHTML = empty('Registration requests appear here when you organize a tournament.');
         return;
     }
-    const results = await Promise.all(organized.map(t => api('GET', `/api/tournaments/${t.id}/access-requests`)));
-    const pending = [];
-    results.forEach(r => {
-        if (r.ok) r.data.forEach(req => { if (req.status === 'PENDING') pending.push(req); });
+    const [accessResults, registrationResults] = await Promise.all([
+        Promise.all(organized.map(t => api('GET', `/api/tournaments/${t.id}/access-requests`))),
+        Promise.all(organized.map(t => api('GET', `/api/tournaments/${t.id}/registration-requests`)))
+    ]);
+    const pendingAccess = [];
+    accessResults.forEach(r => {
+        if (r.ok) r.data.forEach(req => { if (req.status === 'PENDING') pendingAccess.push(req); });
     });
-    box.innerHTML = pending.length === 0
+    box.innerHTML = pendingAccess.length === 0
         ? empty('No pending requests.')
-        : '<div class="list">' + pending.map(req => decisionItem(req, true)).join('') + '</div>';
+        : '<div class="list">' + pendingAccess.map(req => decisionItem(req, true)).join('') + '</div>';
+    const pendingRegistration = [];
+    registrationResults.forEach(r => {
+        if (r.ok) r.data.forEach(req => { if (req.status === 'PENDING') pendingRegistration.push(req); });
+    });
+    if (registrationResults.some(r => !r.ok)) {
+        registrationBox.innerHTML = empty('Could not load registration requests.');
+    } else {
+        registrationBox.innerHTML = pendingRegistration.length === 0
+            ? empty('No pending registration requests.')
+            : '<div class="list">' + pendingRegistration.map(registrationDecisionItem).join('') + '</div>';
+    }
 }
 
 // prosba widziana przez organizatora
@@ -340,6 +372,29 @@ async function decideRequest(requestId, decision) {
         refreshView();
     } else {
         toast(errorText(r, 'Could not update the request.'), true);
+    }
+}
+
+function registrationDecisionItem(req) {
+    const target = req.teamName ? `team ${req.teamName}` : 'the tournament';
+    const buttons = req.status === 'PENDING'
+        ? btn('Accept', `decideRegistrationRequest(${req.id}, 'accept')`)
+            + btn('Reject', `decideRegistrationRequest(${req.id}, 'reject')`, 'secondary')
+        : '';
+    return `<div class="item">
+        <div class="item-main"><div class="item-title">${esc(req.nickname)}</div>
+        <div class="item-sub">requests to register ${esc(target)} in ${esc(req.tournamentName)}</div></div>
+        <div class="item-side">${badge(req.status)}${buttons}</div>
+    </div>`;
+}
+
+async function decideRegistrationRequest(requestId, decision) {
+    const r = await api('POST', `/api/registration-requests/${requestId}/${decision}`);
+    if (r.ok) {
+        toast(decision === 'accept' ? 'Registration request accepted.' : 'Registration request rejected.');
+        refreshView();
+    } else {
+        toast(errorText(r, 'Could not update the registration request.'), true);
     }
 }
 
@@ -421,10 +476,16 @@ async function saveRole(userId) {
 
 // ================= przegladanie turniejow =================
 
-let browseData = { tournaments: [], requests: [] };
+let browseData = { tournaments: [], requests: [], registrationRequests: [], captainTeams: [], playing: [] };
 
-function browseSection(tournaments, requests) {
-    browseData = { tournaments: tournaments, requests: requests };
+function browseSection(tournaments, requests, registrationRequests, captainTeams, playing) {
+    browseData = {
+        tournaments: tournaments,
+        requests: requests,
+        registrationRequests: registrationRequests || [],
+        captainTeams: captainTeams || [],
+        playing: playing || []
+    };
     const statuses = ['DRAFT', 'REGISTRATION', 'IN_PROGRESS', 'FINISHED']
         .map(s => `<option value="${s}">${STATUS_LABELS[s]}</option>`).join('');
     return section('Browse for tournaments', `
@@ -447,13 +508,38 @@ function renderBrowseList() {
 
     $('browseList').innerHTML = list.length === 0
         ? empty('No tournaments match your search.')
-        : '<div class="list">' + list.map(t => tournamentItem(t, browseActions(t, requestByTournament[t.id]))).join('') + '</div>';
+        : '<div class="list">' + list.map(t => tournamentItem(t, browseActions(
+            t, requestByTournament[t.id], browseData.registrationRequests, browseData.captainTeams, browseData.playing
+        ))).join('') + '</div>';
 }
 
-function browseActions(t, request) {
+function browseActions(t, request, registrationRequests, captainTeams, playing) {
     let html = '';
-    if (me.role === 'PLAYER_ORGANIZER' && t.status === 'REGISTRATION' && t.type === 'INDIVIDUAL') {
-        html += btn('Join', `joinTournament(${t.id})`);
+    if (me.role === 'PLAYER_ORGANIZER' && !isMine(t) && t.status === 'REGISTRATION' && t.type === 'INDIVIDUAL') {
+        const registrationRequest = registrationRequests.find(r => r.tournamentId === t.id && r.userId === me.id);
+        const isPlaying = playing.some(played => played.id === t.id);
+        if (isPlaying || (registrationRequest && registrationRequest.status === 'ACCEPTED')) {
+            html += badge('ACCEPTED', 'Registration: ');
+        } else if (registrationRequest && registrationRequest.status === 'PENDING') {
+            html += badge('PENDING', 'Registration: ');
+        } else {
+            html += btn(t.openness === 'CLOSED' ? 'Request to join' : 'Join',
+                `joinOrRequestTournament(${t.id}, '${t.openness}', null)`);
+        }
+    } else if (me.role === 'PLAYER_ORGANIZER' && !isMine(t) && t.status === 'REGISTRATION' && t.type === 'TEAM') {
+        if (captainTeams.length === 0) {
+            html += '<span class="muted small">Only a team captain can register or request a team.</span>';
+        } else {
+            html += captainTeams.map(team => {
+                const request = registrationRequests.find(r => r.tournamentId === t.id && r.teamId === team.id);
+                if (request && request.status !== 'REJECTED') {
+                    return badge(request.status, `${team.name}: `);
+                }
+                const action = t.openness === 'CLOSED' ? 'Request' : 'Register';
+                return btn(`${action} ${team.name}`,
+                    `joinOrRequestTournament(${t.id}, '${t.openness}', ${team.id})`);
+            }).join('');
+        }
     }
     if (me.role !== 'ADMIN' && !isMine(t)) {
         if (request && request.status !== 'REJECTED') {
@@ -470,6 +556,16 @@ function requestsList(requests) {
     return '<div class="list">' + requests.map(r => `
         <div class="item clickable" onclick="openTournament(${r.tournamentId})">
             <div class="item-main"><div class="item-title">${esc(r.tournamentName)}</div><div class="item-sub">request for access to details</div></div>
+            <div class="item-side">${badge(r.status)}</div>
+        </div>`).join('') + '</div>';
+}
+
+function registrationRequestsList(requests) {
+    if (requests.length === 0) return empty('You have not sent any registration requests yet.');
+    return '<div class="list">' + requests.map(r => `
+        <div class="item clickable" onclick="openTournament(${r.tournamentId})">
+            <div class="item-main"><div class="item-title">${esc(r.tournamentName)}</div>
+            <div class="item-sub">${r.teamName ? `team ${esc(r.teamName)}` : 'individual registration request'}</div></div>
             <div class="item-side">${badge(r.status)}</div>
         </div>`).join('') + '</div>';
 }
@@ -491,6 +587,28 @@ async function joinTournament(tournamentId) {
         refreshView();
     } else {
         toast(errorText(r, 'Could not join the tournament.'), true);
+    }
+}
+
+async function joinOrRequestTournament(tournamentId, openness, teamId) {
+    let r;
+    if (openness === 'CLOSED') {
+        r = await api('POST', `/api/tournaments/${tournamentId}/registration-requests`, {
+            teamId: teamId || null
+        });
+    } else if (teamId) {
+        r = await api('POST', `/api/tournaments/${tournamentId}/participants/teams?teamId=${teamId}`);
+    } else {
+        r = await api('POST', `/api/tournaments/${tournamentId}/participants/me`);
+    }
+
+    if (r.ok) {
+        toast(openness === 'CLOSED' ? 'Registration request sent.' : 'You joined the tournament.');
+        refreshView();
+    } else {
+        toast(errorText(r, openness === 'CLOSED'
+            ? 'Could not send the registration request.'
+            : 'Could not join the tournament.'), true);
     }
 }
 
@@ -631,27 +749,32 @@ async function renderTournament(tournamentId) {
     const canManage = isOrganizer || isAdmin;
     const isPlayer = me.role === 'PLAYER_ORGANIZER';
 
-    const [bracket, participantsR, requestsR, myRequests, users, teams] = await Promise.all([
+    const [bracket, participantsR, requestsR, registrationRequestsR, myRequests, myRegistrationRequests, users, teams] = await Promise.all([
         getBracket(t.id),
         api('GET', `/api/tournaments/${t.id}/participants`),
         isOrganizer ? api('GET', `/api/tournaments/${t.id}/access-requests`) : null,
+        isOrganizer ? api('GET', `/api/tournaments/${t.id}/registration-requests`) : null,
         getMyRequests(),
+        getMyRegistrationRequests(),
         canManage ? getUsers() : [],
         isPlayer && t.type === 'TEAM' ? getTeams() : []
     ]);
     const myRequest = myRequests.find(r => r.tournamentId === t.id);
+    const myRegistrationRequest = myRegistrationRequests.filter(r => r.tournamentId === t.id
+        && (r.userId === me.id || r.teamId != null));
 
     // --- informacje ogolne i akcje ---
     const info = `
         <div class="info-grid">
             <div><div class="info-label">Status</div><div class="info-value">${badge(t.status)}</div></div>
             <div><div class="info-label">Type</div><div class="info-value">${t.type === 'TEAM' ? 'Team' : 'Individual'}</div></div>
+            <div><div class="info-label">Registration</div><div class="info-value">${t.openness === 'CLOSED' ? 'Closed' : 'Open'}</div></div>
             <div><div class="info-label">Start date</div><div class="info-value">${esc(t.startDate || '-')}</div></div>
             <div><div class="info-label">Location</div><div class="info-value">${esc(t.location || '-')}</div></div>
             <div><div class="info-label">Organizer</div><div class="info-value">${esc(t.organizer)}</div></div>
             <div><div class="info-label">Max participants</div><div class="info-value">${t.maxParticipants}</div></div>
         </div>
-        <div class="actions">${tournamentActions(t, canManage, isPlayer, bracket, myRequest, teams)}</div>`;
+        <div class="actions">${tournamentActions(t, canManage, isPlayer, bracket, myRequest, teams, myRegistrationRequest)}</div>`;
 
     // --- uczestnicy ---
     let participants;
@@ -706,6 +829,12 @@ async function renderTournament(tournamentId) {
             ? empty('Nobody has asked for access yet.')
             : '<div class="list">' + list.map(req => decisionItem(req, false)).join('') + '</div>');
     }
+    if (registrationRequestsR) {
+        const list = registrationRequestsR.ok ? registrationRequestsR.data : [];
+        requestsHtml += section('Registration requests', list.length === 0
+            ? empty('Nobody has asked to join yet.')
+            : '<div class="list">' + list.map(registrationDecisionItem).join('') + '</div>');
+    }
 
     $('view').innerHTML = `
         ${card('', info)}
@@ -758,7 +887,7 @@ function stopBracketRefresh() {
     bracketTimer = null;
 }
 
-function tournamentActions(t, canManage, isPlayer, bracket, myRequest, teams) {
+function tournamentActions(t, canManage, isPlayer, bracket, myRequest, teams, myRegistrationRequests) {
     let html = '';
     if (canManage && t.status === 'DRAFT') {
         html += btn('Open registration', `tournamentAction(${t.id}, 'open-registration')`);
@@ -766,15 +895,31 @@ function tournamentActions(t, canManage, isPlayer, bracket, myRequest, teams) {
     if (canManage && t.status === 'REGISTRATION') {
         html += btn('Start tournament', `tournamentAction(${t.id}, 'start')`);
     }
-    if (isPlayer && t.status === 'REGISTRATION') {
+    if (isPlayer && !isMine(t) && t.status === 'REGISTRATION') {
         if (t.type === 'INDIVIDUAL') {
-            html += btn('Join', `joinTournament(${t.id})`);
-            html += btn('Leave', `leaveTournament(${t.id})`, 'secondary');
+            const registrationRequest = myRegistrationRequests.find(r => r.userId === me.id);
+            if (t.openness === 'CLOSED' && registrationRequest
+                    && registrationRequest.status !== 'REJECTED') {
+                html += badge(registrationRequest.status, 'Registration: ');
+            } else {
+                html += btn(t.openness === 'CLOSED' ? 'Request to join' : 'Join',
+                    `joinOrRequestTournament(${t.id}, '${t.openness}', null)`);
+            }
+            if (t.openness === 'OPEN' || (registrationRequest && registrationRequest.status === 'ACCEPTED')) {
+                html += btn('Leave', `leaveTournament(${t.id})`, 'secondary');
+            }
         } else {
             const myCaptainTeams = teams.filter(team => team.captainId === me.id);
             if (myCaptainTeams.length) {
-                html += `<select id="teamSelect">${myCaptainTeams.map(team => `<option value="${team.id}">${esc(team.name)}</option>`).join('')}</select>`;
-                html += btn('Register my team', `registerTeam(${t.id})`);
+                html += myCaptainTeams.map(team => {
+                    const request = myRegistrationRequests.find(r => r.teamId === team.id);
+                    if (request && request.status !== 'REJECTED') {
+                        return badge(request.status, `${team.name}: `);
+                    }
+                    const action = t.openness === 'CLOSED' ? 'Request' : 'Register';
+                    return btn(`${action} ${team.name}`,
+                        `joinOrRequestTournament(${t.id}, '${t.openness}', ${team.id})`);
+                }).join('');
             } else {
                 html += '<span class="muted small">Only a team captain can register a team.</span>';
             }
