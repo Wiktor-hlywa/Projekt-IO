@@ -16,7 +16,8 @@ function renderBracket(container, matches, options) {
     const W = compact ? 130 : 190;     // szerokosc meczu
     const H = compact ? 44 : 62;       // wysokosc meczu
     const GAP = compact ? 22 : 46;     // odstep miedzy kolumnami
-    const SLOT = compact ? 54 : 84;    // wysokosc miejsca na jeden mecz pierwszej rundy
+    // wysokosc miejsca na jeden mecz pierwszej rundy (options.slot pozwala rozciagnac drabinke w pionie)
+    const SLOT = Math.max(compact ? 54 : 84, options.slot || 0);
 
     container.innerHTML = '';
     if (!matches || matches.length === 0) return { width: 0, height: 0 };
@@ -129,16 +130,30 @@ function slot(participantId, name, winnerId, emptyText) {
     return el;
 }
 
-// mala drabinka dopasowana do szerokosci panelu (maxHeight - ile najwyzej moze zajac w pionie)
-function renderMiniBracket(container, matches, maxHeight) {
+// mala drabinka w panelu: dopasowana do szerokosci kontenera (najwyzej MINI_MAX_SCALE razy
+// powiekszona), a w pionie rozciagnieta odstepami miedzy meczami tak, zeby wypelnic cala wysokosc
+const MINI_MAX_SCALE = 1.6;
+
+function renderMiniBracket(container, matches) {
     container.innerHTML = '';
+    if (!matches || matches.length === 0) return;
+    const availableWidth = container.clientWidth || 400;
+    const availableHeight = container.clientHeight || 240;
+
+    // wymiary drabinki w wersji compact (te same liczby co w renderBracket)
+    let rounds = 0;
+    matches.forEach(m => { if (m.round > rounds) rounds = m.round; });
+    const columns = 2 * rounds - 1;
+    const perSide = rounds >= 2 ? Math.pow(2, rounds - 2) : 1;
+    const width = columns * 130 + (columns - 1) * 22;
+
+    const scale = Math.min(MINI_MAX_SCALE, availableWidth / width);
+    const slot = availableHeight / scale / perSide;
+
     const inner = document.createElement('div');
     container.appendChild(inner);
-    const size = renderBracket(inner, matches, { compact: true });
-    if (size.width === 0) return;
-
-    const available = container.clientWidth || 400;
-    const scale = Math.min(1, available / size.width, (maxHeight || 260) / size.height);
+    const size = renderBracket(inner, matches, { compact: true, slot: slot });
     inner.style.transform = `scale(${scale})`;
-    container.style.height = Math.ceil(size.height * scale) + 'px';
+    inner.style.marginLeft = Math.max(0, (availableWidth - size.width * scale) / 2) + 'px';
+    inner.style.height = '0';   // przeskalowana zawartosc nie rozpycha kontenera
 }

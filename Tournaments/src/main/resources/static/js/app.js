@@ -169,9 +169,90 @@ function tournamentItem(t, actions) {
     </div>`;
 }
 
-function tournamentList(list, emptyText) {
-    if (!list || list.length === 0) return empty(emptyText);
-    return '<div class="list">' + list.map(t => tournamentItem(t)).join('') + '</div>';
+function tournamentList(id, list, emptyText, pageSize) {
+    return pagedList(id, list, {
+        pageSize: pageSize,
+        key: t => t.name,
+        search: t => [t.name, t.organizer, t.location].join(' '),
+        render: t => tournamentItem(t),
+        empty: emptyText,
+        placeholder: 'Search tournaments'
+    });
+}
+
+// ================= listy: wyszukiwarka, sortowanie A-Z / Z-A, "Show more" =================
+//
+// Kazda lista pokazuje najwyzej PAGE_SIZE elementow, "Show more" dokłada kolejne.
+// Opcje: key(item) - tekst do sortowania, search(item) - tekst do szukania (domyslnie key),
+// render(item) - HTML elementu, empty - tekst pustej listy, placeholder - podpowiedz w wyszukiwarce,
+// wrap - klasa kontenera (domyslnie 'list'), filter(item) - dodatkowy filtr,
+// extraControls - dodatkowy HTML obok wyszukiwarki, after(visible) - wolane po przerysowaniu,
+// pageSize - ile elementow naraz (domyslnie PAGE_SIZE).
+
+const PAGE_SIZE = 20;
+const HOME_PAGE_SIZE = 5;    // panele na stronie glownej maja byc krotkie, obok nich stoja drabinki
+const pagedLists = {};
+
+function pagedList(id, items, options) {
+    pagedLists[id] = { items: items || [], opts: options, query: '', desc: false, limit: options.pageSize || PAGE_SIZE };
+    if (!items || items.length === 0) return empty(options.empty);
+    return `<div class="list-controls">
+            <input placeholder="${esc(options.placeholder || 'Search')}" oninput="pagedSearch('${id}', this.value)">
+            ${options.extraControls || ''}
+            <button class="btn small secondary" id="pl-sort-${id}" onclick="pagedSort('${id}')">Sort: A–Z</button>
+        </div>
+        <div id="pl-${id}">${pagedBody(id)}</div>`;
+}
+
+function pagedVisible(id) {
+    const st = pagedLists[id];
+    const o = st.opts;
+    const query = st.query.trim().toLowerCase();
+    const textOf = o.search || o.key;
+    const list = st.items.filter(item =>
+        (!o.filter || o.filter(item)) && (!query || (textOf(item) || '').toLowerCase().includes(query)));
+    list.sort((a, b) => (o.key(a) || '').localeCompare(o.key(b) || '', 'pl', { sensitivity: 'base' }));
+    if (st.desc) list.reverse();
+    return list;
+}
+
+function pagedBody(id) {
+    const st = pagedLists[id];
+    const list = pagedVisible(id);
+    if (list.length === 0) return empty('Nothing matches your search.');
+    const shown = list.slice(0, st.limit);
+    let html = `<div class="${st.opts.wrap || 'list'}">` + shown.map(st.opts.render).join('') + '</div>';
+    if (list.length > shown.length) {
+        html += `<div class="list-more"><button class="btn small secondary" onclick="pagedMore('${id}')">Show more</button>`
+            + `<span class="muted small">Showing ${shown.length} of ${list.length}</span></div>`;
+    }
+    return html;
+}
+
+function pagedRefresh(id) {
+    const st = pagedLists[id];
+    const el = $('pl-' + id);
+    if (!st || !el) return;
+    el.innerHTML = pagedBody(id);
+    if (st.opts.after) st.opts.after(pagedVisible(id).slice(0, st.limit));
+}
+
+function pagedSearch(id, value) {
+    pagedLists[id].query = value;
+    pagedLists[id].limit = pagedLists[id].opts.pageSize || PAGE_SIZE;
+    pagedRefresh(id);
+}
+
+function pagedSort(id) {
+    const st = pagedLists[id];
+    st.desc = !st.desc;
+    $('pl-sort-' + id).textContent = st.desc ? 'Sort: Z–A' : 'Sort: A–Z';
+    pagedRefresh(id);
+}
+
+function pagedMore(id) {
+    pagedLists[id].limit += pagedLists[id].opts.pageSize || PAGE_SIZE;
+    pagedRefresh(id);
 }
 
 // przycisk wymagajacy dwoch klikniec (zamiast okienka "czy na pewno?")
@@ -205,8 +286,9 @@ async function fillRecentBracket(cardId, list, emptyText) {
     const champion = t.status === 'FINISHED' ? championOf(b.matches) : null;
     const championHtml = champion ? `<span class="mini-champion">${TROPHY_SVG}${esc(champion)}</span>` : '';
     box.innerHTML = `<div class="mini-caption"><span>${esc(t.name)}${championHtml}</span>${badge(t.status)}</div><div class="mini-bracket-box"></div>`;
-    renderMiniBracket(box.querySelector('.mini-bracket-box'), b.matches, 240);
     const cardEl = $(cardId);
+    cardEl.classList.add('card-fill');   // drabinka zajmuje cale wolne miejsce w karcie
+    renderMiniBracket(box.querySelector('.mini-bracket-box'), b.matches);
     cardEl.classList.add('clickable');
     cardEl.onclick = () => openTournament(t.id);
     cardEl.querySelector('.card-title').insertAdjacentHTML('beforeend', '<span class="card-hint">click to open</span>');
@@ -229,7 +311,7 @@ async function renderObserverHome() {
 
     $('view').innerHTML = `
         <div class="grid-2">
-            ${card('Followed tournaments', tournamentList(followed, 'No followed tournaments yet. Find one below and send a request to its organizer.'))}
+            ${card('Followed tournaments', tournamentList('followed', followed, 'No followed tournaments yet. Find one below and send a request to its organizer.', HOME_PAGE_SIZE))}
             ${card('Recent ladderboard', empty('Loading...'), 'recentCard')}
         </div>
         ${browseSection(tournaments, requests)}
@@ -252,13 +334,13 @@ async function renderPlayerHome() {
     $('view').innerHTML = `
         <div class="role-label">As a player</div>
         <div class="grid-2">
-            ${card('My tournaments', playing === null ? empty(NOT_READY) : tournamentList(playing, 'You are not playing in any tournament yet.'))}
+            ${card('My tournaments', playing === null ? empty(NOT_READY) : tournamentList('playing', playing, 'You are not playing in any tournament yet.', HOME_PAGE_SIZE))}
             ${card('My recent ladderboard', empty('Loading...'), 'recentPlayedCard')}
         </div>
 
         <div class="role-label">As an organizer</div>
         <div class="grid-2">
-            ${card('Organized tournaments', tournamentList(organized, 'You have not created any tournament yet.'))}
+            ${card('Organized tournaments', tournamentList('organized', organized, 'You have not created any tournament yet.', HOME_PAGE_SIZE))}
             ${card('Organized recent ladderboard', empty('Loading...'), 'recentOrganizedCard')}
         </div>
 
@@ -337,9 +419,13 @@ async function loadIncomingRequests(organized) {
     accessResults.forEach(r => {
         if (r.ok) r.data.forEach(req => { if (req.status === 'PENDING') pendingAccess.push(req); });
     });
-    box.innerHTML = pendingAccess.length === 0
-        ? empty('No pending requests.')
-        : '<div class="list">' + pendingAccess.map(req => decisionItem(req, true)).join('') + '</div>';
+    box.innerHTML = pagedList('incomingAccess', pendingAccess, {
+        key: req => req.nickname,
+        search: req => req.nickname + ' ' + req.tournamentName,
+        render: req => decisionItem(req, true),
+        empty: 'No pending requests.',
+        placeholder: 'Search by user or tournament'
+    });
     const pendingRegistration = [];
     registrationResults.forEach(r => {
         if (r.ok) r.data.forEach(req => { if (req.status === 'PENDING') pendingRegistration.push(req); });
@@ -347,9 +433,13 @@ async function loadIncomingRequests(organized) {
     if (registrationResults.some(r => !r.ok)) {
         registrationBox.innerHTML = empty('Could not load registration requests.');
     } else {
-        registrationBox.innerHTML = pendingRegistration.length === 0
-            ? empty('No pending registration requests.')
-            : '<div class="list">' + pendingRegistration.map(registrationDecisionItem).join('') + '</div>';
+        registrationBox.innerHTML = pagedList('incomingRegistration', pendingRegistration, {
+            key: req => req.nickname,
+            search: req => [req.nickname, req.teamName, req.tournamentName].join(' '),
+            render: registrationDecisionItem,
+            empty: 'No pending registration requests.',
+            placeholder: 'Search by user, team or tournament'
+        });
     }
 }
 
@@ -405,8 +495,7 @@ async function renderAdminHome() {
 
     $('view').innerHTML = `
         <div class="grid-2">
-            ${card('All tournaments', tournamentList(tournaments.slice(0, 5), 'There are no tournaments yet.')
-                + (tournaments.length > 5 ? `<p class="empty">...and ${tournaments.length - 5} more below.</p>` : ''))}
+            ${card('All tournaments', tournamentList('allTournaments', tournaments, 'There are no tournaments yet.', HOME_PAGE_SIZE))}
             ${card('Recent ladderboard', empty('Loading...'), 'recentCard')}
         </div>
         ${section('Users and roles', '<div id="usersBox">' + empty('Loading...') + '</div>')}
@@ -420,7 +509,16 @@ async function renderAdminHome() {
 
 async function loadUsersAdmin() {
     const users = await getUsers();
-    const rows = users.map(u => {
+    $('usersBox').innerHTML = pagedList('users', users, {
+        key: u => u.nickname,
+        search: u => [u.nickname, u.firstName, u.lastName].join(' '),
+        render: userAdminItem,
+        empty: 'No users.',
+        placeholder: 'Search users by nickname or name'
+    });
+}
+
+function userAdminItem(u) {
         const options = Object.keys(ROLE_LABELS)
             .map(role => `<option value="${role}"${role === u.role ? ' selected' : ''}>${esc(ROLE_LABELS[role])}</option>`)
             .join('');
@@ -435,8 +533,6 @@ async function loadUsersAdmin() {
             <div class="item-main"><div class="item-title">${esc(u.nickname)}</div><div class="item-sub">${esc(name || 'no name')}</div></div>
             <div class="item-side">${controls}</div>
         </div>`;
-    });
-    $('usersBox').innerHTML = rows.length ? '<div class="list">' + rows.join('') + '</div>' : empty('No users.');
 }
 
 async function resetPassword(userId) {
@@ -488,29 +584,23 @@ function browseSection(tournaments, requests, registrationRequests, captainTeams
     };
     const statuses = ['DRAFT', 'REGISTRATION', 'IN_PROGRESS', 'FINISHED']
         .map(s => `<option value="${s}">${STATUS_LABELS[s]}</option>`).join('');
-    return section('Browse for tournaments', `
-        <div class="search-row">
-            <input id="browseSearch" placeholder="Search by name, organizer or location" oninput="renderBrowseList()">
-            <select id="browseStatus" onchange="renderBrowseList()"><option value="">All statuses</option>${statuses}</select>
-        </div>
-        <div id="browseList"></div>`);
-}
-
-function renderBrowseList() {
-    const query = $('browseSearch').value.trim().toLowerCase();
-    const status = $('browseStatus').value;
     const requestByTournament = {};
     browseData.requests.forEach(r => { requestByTournament[r.tournamentId] = r; });
 
-    const list = browseData.tournaments.filter(t =>
-        (!status || t.status === status)
-        && (!query || [t.name, t.organizer, t.location].some(v => (v || '').toLowerCase().includes(query))));
+    return section('Browse for tournaments', pagedList('browse', tournaments, {
+        key: t => t.name,
+        search: t => [t.name, t.organizer, t.location].join(' '),
+        render: t => tournamentItem(t, browseActions(
+            t, requestByTournament[t.id], browseData.registrationRequests, browseData.captainTeams, browseData.playing)),
+        filter: t => !$('browseStatus') || !$('browseStatus').value || t.status === $('browseStatus').value,
+        extraControls: `<select id="browseStatus" onchange="pagedRefresh('browse')"><option value="">All statuses</option>${statuses}</select>`,
+        empty: 'There are no tournaments yet.',
+        placeholder: 'Search by name, organizer or location'
+    }));
+}
 
-    $('browseList').innerHTML = list.length === 0
-        ? empty('No tournaments match your search.')
-        : '<div class="list">' + list.map(t => tournamentItem(t, browseActions(
-            t, requestByTournament[t.id], browseData.registrationRequests, browseData.captainTeams, browseData.playing
-        ))).join('') + '</div>';
+function renderBrowseList() {
+    pagedRefresh('browse');
 }
 
 function browseActions(t, request, registrationRequests, captainTeams, playing) {
@@ -552,22 +642,31 @@ function browseActions(t, request, registrationRequests, captainTeams, playing) 
 }
 
 function requestsList(requests) {
-    if (requests.length === 0) return empty('You have not sent any requests yet.');
-    return '<div class="list">' + requests.map(r => `
+    return pagedList('myAccess', requests, {
+        key: r => r.tournamentName,
+        render: r => `
         <div class="item clickable" onclick="openTournament(${r.tournamentId})">
             <div class="item-main"><div class="item-title">${esc(r.tournamentName)}</div><div class="item-sub">request for access to details</div></div>
             <div class="item-side">${badge(r.status)}</div>
-        </div>`).join('') + '</div>';
+        </div>`,
+        empty: 'You have not sent any requests yet.',
+        placeholder: 'Search by tournament'
+    });
 }
 
 function registrationRequestsList(requests) {
-    if (requests.length === 0) return empty('You have not sent any registration requests yet.');
-    return '<div class="list">' + requests.map(r => `
+    return pagedList('myRegistration', requests, {
+        key: r => r.tournamentName,
+        search: r => [r.tournamentName, r.teamName].join(' '),
+        render: r => `
         <div class="item clickable" onclick="openTournament(${r.tournamentId})">
             <div class="item-main"><div class="item-title">${esc(r.tournamentName)}</div>
             <div class="item-sub">${r.teamName ? `team ${esc(r.teamName)}` : 'individual registration request'}</div></div>
             <div class="item-side">${badge(r.status)}</div>
-        </div>`).join('') + '</div>';
+        </div>`,
+        empty: 'You have not sent any registration requests yet.',
+        placeholder: 'Search by tournament or team'
+    });
 }
 
 async function requestAccess(tournamentId) {
@@ -622,6 +721,77 @@ async function leaveTournament(tournamentId) {
     }
 }
 
+// ================= lista rozwijana z wyszukiwarka (wybor uzytkownika) =================
+//
+// Po kliknieciu rozwija sie lista (najwyzej PAGE_SIZE pozycji, A-Z) z wyszukiwarka na gorze.
+// items: [{ value, label }], wybrana wartosc: pickerValue(id).
+
+const pickers = {};
+
+function picker(id, items, placeholder) {
+    pickers[id] = { items: items, value: null };
+    return `<div class="picker-select" id="ps-${id}">
+        <button type="button" class="picker-toggle" onclick="event.stopPropagation(); togglePicker('${id}')">
+            <span id="ps-label-${id}" class="muted">${esc(placeholder)}</span><span class="picker-arrow">&#9662;</span>
+        </button>
+        <div class="picker-menu hidden" onclick="event.stopPropagation()">
+            <input id="ps-search-${id}" placeholder="Search..." autocomplete="off" oninput="renderPickerOptions('${id}')">
+            <div id="ps-options-${id}" class="picker-options"></div>
+        </div>
+    </div>`;
+}
+
+function togglePicker(id) {
+    const menu = $('ps-' + id).querySelector('.picker-menu');
+    const opening = menu.classList.contains('hidden');
+    closePickers();
+    if (opening) {
+        menu.classList.remove('hidden');
+        $('ps-search-' + id).value = '';
+        renderPickerOptions(id);
+        $('ps-search-' + id).focus();
+    }
+}
+
+function closePickers() {
+    document.querySelectorAll('.picker-menu').forEach(menu => menu.classList.add('hidden'));
+}
+
+function renderPickerOptions(id) {
+    const st = pickers[id];
+    const query = $('ps-search-' + id).value.trim().toLowerCase();
+    const list = st.items
+        .filter(item => !query || item.label.toLowerCase().includes(query))
+        .sort((a, b) => a.label.localeCompare(b.label, 'pl', { sensitivity: 'base' }));
+    const shown = list.slice(0, PAGE_SIZE);
+    let html = shown.map(item =>
+        `<div class="picker-option${item.value === st.value ? ' selected' : ''}" onclick="choosePicker('${id}', ${item.value})">${esc(item.label)}</div>`
+    ).join('');
+    if (list.length === 0) {
+        html = '<div class="picker-info">No matching users.</div>';
+    } else if (list.length > shown.length) {
+        html += `<div class="picker-info">Showing ${shown.length} of ${list.length} - type to narrow down</div>`;
+    }
+    $('ps-options-' + id).innerHTML = html;
+}
+
+function choosePicker(id, value) {
+    const st = pickers[id];
+    st.value = value;
+    const item = st.items.find(i => i.value === value);
+    const label = $('ps-label-' + id);
+    label.textContent = item ? item.label : '';
+    label.classList.remove('muted');
+    closePickers();
+}
+
+function pickerValue(id) {
+    return pickers[id] ? pickers[id].value : null;
+}
+
+// klikniecie poza lista zamyka ja
+document.addEventListener('click', closePickers);
+
 // ================= druzyny =================
 
 async function loadTeams() {
@@ -631,7 +801,7 @@ async function loadTeams() {
     const players = users.filter(u => u.role === 'PLAYER_ORGANIZER');
     const myTeams = teams.filter(t => t.members.includes(me.nickname));
 
-    const teamCards = myTeams.map(t => {
+    const teamCard = t => {
         const isCaptain = t.captainId === me.id;
         const chips = t.members.map(nick => {
             const captain = nick === t.captainNickname;
@@ -641,10 +811,10 @@ async function loadTeams() {
         }).join('');
         let addRow = '';
         if (isCaptain) {
-            const options = players.filter(u => !t.members.includes(u.nickname))
-                .map(u => `<option value="${u.id}">${esc(u.nickname)}</option>`).join('');
-            addRow = options
-                ? `<div class="actions"><select id="addMember-${t.id}">${options}</select>${btn('Add member', `addMember(${t.id})`)}</div>`
+            const candidates = players.filter(u => !t.members.includes(u.nickname))
+                .map(u => ({ value: u.id, label: u.nickname }));
+            addRow = candidates.length
+                ? `<div class="actions">${picker('addMember-' + t.id, candidates, 'Choose a player')}${btn('Add member', `addMember(${t.id})`)}</div>`
                 : '';
         }
         return `<div class="item" style="display:block">
@@ -652,10 +822,16 @@ async function loadTeams() {
             <div class="chips">${chips}</div>
             ${addRow}
         </div>`;
-    }).join('');
+    };
 
     $('teamsBox').innerHTML = `
-        ${myTeams.length ? '<div class="list">' + teamCards + '</div>' : empty('You are not in any team yet.')}
+        ${pagedList('teams', myTeams, {
+            key: t => t.name,
+            search: t => t.name + ' ' + t.members.join(' '),
+            render: teamCard,
+            empty: 'You are not in any team yet.',
+            placeholder: 'Search by team or member'
+        })}
         <div class="actions">
             <input id="newTeamName" placeholder="New team name" style="max-width:280px">
             <button class="btn small" onclick="createTeam()">Create team</button>
@@ -678,7 +854,11 @@ async function createTeam() {
 }
 
 async function addMember(teamId) {
-    const userId = Number($('addMember-' + teamId).value);
+    const userId = pickerValue('addMember-' + teamId);
+    if (!userId) {
+        toast('Choose a player first.', true);
+        return;
+    }
     const r = await api('POST', `/api/teams/${teamId}/members`, { userId: userId });
     if (r.ok) {
         toast('Member added.');
@@ -722,10 +902,16 @@ async function renderAllBrackets() {
         $('view').innerHTML = card('', empty('No ladderboards to show yet.'));
         return;
     }
-    $('view').innerHTML = '<div class="grid-auto">'
-        + list.map(t => card(t.name, empty('Loading...'), 'allBr-' + t.id)).join('')
-        + '</div>';
-    list.forEach(t => fillRecentBracket('allBr-' + t.id, [t], ''));
+    $('view').innerHTML = pagedList('allBrackets', list, {
+        key: t => t.name,
+        search: t => [t.name, t.organizer].join(' '),
+        render: t => card(t.name, empty('Loading...'), 'allBr-' + t.id),
+        wrap: 'grid-auto',
+        after: visible => visible.forEach(t => fillRecentBracket('allBr-' + t.id, [t], '')),
+        empty: 'No ladderboards to show yet.',
+        placeholder: 'Search by tournament or organizer'
+    });
+    pagedRefresh('allBrackets');   // dorysowanie drabinek w widocznych kartach
 }
 
 // ================= szczegoly turnieju =================
@@ -779,24 +965,28 @@ async function renderTournament(tournamentId) {
     // --- uczestnicy ---
     let participants;
     if (participantsR.ok && Array.isArray(participantsR.data)) {
-        participants = participantsR.data.length === 0
-            ? empty('Nobody has joined yet.')
-            : '<div class="chips">' + participantsR.data.map(p => {
+        participants = pagedList('participants', participantsR.data, {
+            key: p => p.nickname || p.teamName || '?',
+            render: p => {
                 const name = p.nickname || p.teamName || '?';
                 const remove = canManage && p.userId && t.status === 'REGISTRATION'
                     ? `<button title="Remove" onclick="removeParticipant(${t.id}, ${p.userId})">&times;</button>` : '';
                 return `<span class="chip">${esc(name)}${remove}</span>`;
-            }).join('') + '</div>';
+            },
+            wrap: 'chips',
+            empty: 'Nobody has joined yet.',
+            placeholder: 'Search participants'
+        });
     } else if (participantsR.status === 403) {
         participants = empty('You can see participants after the organizer accepts your request.');
     } else {
         participants = empty('Participant list: ' + NOT_READY);
     }
     if (canManage && t.status === 'REGISTRATION' && t.type === 'INDIVIDUAL') {
-        const options = users.filter(u => u.role === 'PLAYER_ORGANIZER')
-            .map(u => `<option value="${u.id}">${esc(u.nickname)}</option>`).join('');
-        if (options) {
-            participants += `<div class="actions"><select id="addPlayer">${options}</select>${btn('Add player', `addPlayer(${t.id})`)}</div>`;
+        const players = users.filter(u => u.role === 'PLAYER_ORGANIZER').map(u => ({ value: u.id, label: u.nickname }));
+        if (players.length) {
+            participants += `<div class="actions"><span class="muted small">Add a player:</span>`
+                + `${picker('addPlayer', players, 'Choose a player')}${btn('Add player', `addPlayer(${t.id})`)}</div>`;
         }
     }
 
@@ -825,15 +1015,22 @@ async function renderTournament(tournamentId) {
     let requestsHtml = '';
     if (requestsR) {
         const list = requestsR.ok ? requestsR.data : [];
-        requestsHtml = section('Access requests', list.length === 0
-            ? empty('Nobody has asked for access yet.')
-            : '<div class="list">' + list.map(req => decisionItem(req, false)).join('') + '</div>');
+        requestsHtml = section('Access requests', pagedList('tournamentAccess', list, {
+            key: req => req.nickname,
+            render: req => decisionItem(req, false),
+            empty: 'Nobody has asked for access yet.',
+            placeholder: 'Search by user'
+        }));
     }
     if (registrationRequestsR) {
         const list = registrationRequestsR.ok ? registrationRequestsR.data : [];
-        requestsHtml += section('Registration requests', list.length === 0
-            ? empty('Nobody has asked to join yet.')
-            : '<div class="list">' + list.map(registrationDecisionItem).join('') + '</div>');
+        requestsHtml += section('Registration requests', pagedList('tournamentRegistration', list, {
+            key: req => req.nickname,
+            search: req => [req.nickname, req.teamName].join(' '),
+            render: registrationDecisionItem,
+            empty: 'Nobody has asked to join yet.',
+            placeholder: 'Search by user or team'
+        }));
     }
 
     $('view').innerHTML = `
@@ -970,7 +1167,11 @@ async function registerTeam(tournamentId) {
 }
 
 async function addPlayer(tournamentId) {
-    const userId = $('addPlayer').value;
+    const userId = pickerValue('addPlayer');
+    if (!userId) {
+        toast('Choose a player first.', true);
+        return;
+    }
     const r = await api('POST', `/api/tournaments/${tournamentId}/participants/players?userId=${userId}`);
     if (r.ok) {
         toast('Player added.');

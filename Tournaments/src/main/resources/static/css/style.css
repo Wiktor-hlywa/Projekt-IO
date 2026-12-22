@@ -237,6 +237,13 @@ input:focus, select:focus { border-color: var(--accent-text); }
 .search-row { display: flex; gap: 10px; margin-bottom: 14px; }
 .search-row select { width: 200px; flex: none; }
 
+/* kontrolki list: wyszukiwarka, filtr, sortowanie, "Show more" */
+.list-controls { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.list-controls input { flex: 1; min-width: 0; }
+.list-controls select { width: 180px; flex: none; }
+.list-controls .btn { flex: none; }
+.list-more { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip {
     display: inline-flex;
@@ -325,6 +332,49 @@ input:focus, select:focus { border-color: var(--accent-text); }
 
 .mini-caption { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; font-weight: 600; }
 .mini-bracket-box { position: relative; overflow: hidden; }
+
+/* karta z drabinka: drabinka zajmuje cale wolne miejsce pod naglowkiem */
+.card.card-fill { display: flex; flex-direction: column; }
+.card.card-fill .card-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.card.card-fill .mini-bracket-box { flex: 1; min-height: 240px; }
+
+/* lista rozwijana z wyszukiwarka */
+.picker-select { position: relative; min-width: 220px; }
+.picker-toggle {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    background: var(--input);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.picker-toggle:hover { border-color: var(--accent-text); }
+.picker-arrow { color: var(--muted); font-size: 12px; }
+.picker-menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    left: 0;
+    width: 280px;
+    padding: 8px;
+    background: var(--card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .5);
+}
+.picker-menu input { margin-bottom: 6px; }
+.picker-options { max-height: 300px; overflow-y: auto; }
+.picker-option { padding: 7px 10px; border-radius: 7px; cursor: pointer; }
+.picker-option:hover { background: var(--card-hover); color: var(--accent-text); }
+.picker-option.selected { background: var(--accent-soft); }
+.picker-info { padding: 7px 10px; color: var(--muted); font-size: 13px; }
 .mini-bracket-box > div { transform-origin: top left; }
 
 /* ===== mistrz turnieju i "live" ===== */
